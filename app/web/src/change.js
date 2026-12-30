@@ -97,7 +97,7 @@ export function checkChange(prop, c, T) {
     return { card: { summary: w.summary, week: c.week, items, minutes: [mins(same), mins(w)] }, week: w, moves, errors: E };
   } catch (e) { return { card: null, week: null, moves: [], errors: [`the proposal cannot be read (${e.name}: ${e.message})`] }; }
 }
-const stable = v => Array.isArray(v) ? `[${v.map(stable)}]` : v && typeof v === "object" ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + stable(v[k]))}}` : JSON.stringify(v ?? null);
+export const stable = v => Array.isArray(v) ? `[${v.map(stable)}]` : v && typeof v === "object" ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + stable(v[k]))}}` : JSON.stringify(v ?? null);
 /** what the change is about, as it is now. Different later: the plan changed in between, so the proposal is out of date */
 export function mark(prop, c) {
   const t = new Set(prop.changes.map(x => x.key).filter(Boolean)), dd = new Set(prop.changes.map(x => x.date || x.to).filter(Boolean));

@@ -104,6 +104,7 @@ export function resolve(prop, ctx) {
 }
 /** the athlete's OK: a tapped answer that belongs to this change, or the athlete's own words from a form or note */
 function okGiven(prop, ctx, what) {
+  if (ctx.asks) return what === "thresholds" ? prop.thresholds : true;   // the athlete sees this week first and says yes or no to all of it
   const forms = [ctx.form, ...ctx.earlier_forms].filter(Boolean), squeeze = t => String(t).replace(/\s+/g, " ").trim().toLowerCase();
   const own = [...forms, ...ctx.session_notes].flatMap(o => Object.values(o).filter(v => typeof v === "string")).join(" ");
   for (const a of prop.approvals || []) {
@@ -181,7 +182,7 @@ export function check(prop, ctx, T) {
     else if (Object.entries(nw).some(([a, b]) => !same(v[a], b))) bad(`the athlete said yes to ${py(v)}, not to ${py(nw)}`);
   }
   const block = "block-" + plus(ctx.week, 7);
-  if (ctx.next_week_starts_block && !prop.questions.some(q => q.id === block)) bad(`next week starts a new block: ask a question with id '${block}' and an option that approves 'new_block'`);
+  if (ctx.next_week_starts_block && !ctx.asks && !prop.questions.some(q => q.id === block)) bad(`next week starts a new block: ask a question with id '${block}' and an option that approves 'new_block'`);
   if (prop.questions.length > 3) bad("at most 3 questions");
   for (const q of prop.questions) {
     if (!/^[a-z0-9-]{3,40}$/.test(String(q.id ?? "")) || !q.text || len(q.text) > 260) bad("a question needs an id (a-z, 0-9, -) and a text of at most 260 characters");

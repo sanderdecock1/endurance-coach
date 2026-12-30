@@ -10,34 +10,22 @@
 // Secrets: OWNER_PIN, SESSION_SECRET, ADMIN_KEY, GARMIN_TOKENS_SEED (first-run seed only; rotated tokens live in D1).
 
 import { chat } from "./chat.js";
+import { kvGet, kvSet, nowIso } from "./docs.js";
+import { SPORT, garmin, loadTokens } from "./garmin.js";
 
-const DI_TOKEN_URL = "https://diauth.garmin.com/di-oauth2-service/oauth/token";
-const API = "https://connectapi.garmin.com";
 // Both come from wrangler.toml [vars], which tools/deploy_web.sh fills in from config.json
 let TZ = "Europe/Brussels", BACKFILL_FROM = null;
 const settings = env => { if (env.TZ) TZ = env.TZ; BACKFILL_FROM = isDate(env.BACKFILL_FROM) ? env.BACKFILL_FROM : addDays(localDate(), -60); };
-const GARMIN_HEADERS = {
-  "User-Agent": "GCM-Android-5.23",
-  "X-Garmin-User-Agent": "com.garmin.android.apps.connectmobile/5.23; ; Google/sdk_gphone64_arm64/google; Android/33; Dalvik/2.1.0",
-  "X-Garmin-Paired-App-Version": "10861",
-  "X-Garmin-Client-Platform": "Android",
-  "X-App-Ver": "10861",
-  Accept: "application/json",
-};
 
 // ---------------------------------------------------------------- helpers
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
-const nowIso = () => new Date().toISOString();
 const localDate = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
 const localHour = (d = new Date()) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(d));
 const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const isDate = s => /^\d{4}-\d\d-\d\d$/.test(s || "");
 const pick = (o, ...keys) => { for (const k of keys) if (o && o[k] !== undefined && o[k] !== null) return o[k]; return null; };
 const enc = new TextEncoder();
-
-async function kvGet(env, k) { const r = await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(k).first(); return r ? r.v : null; }
-async function kvSet(env, k, v) { await env.DB.prepare("INSERT INTO kv(k,v,updated_at) VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=excluded.updated_at").bind(k, v, nowIso()).run(); }
 
 async function hmac(secret, msg) {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -69,41 +57,7 @@ function isAdmin(req, env) {
 }
 async function body(req) { try { return await req.json(); } catch { return {}; } }
 
-// ---------------------------------------------------------------- Garmin client
-function jwtExp(token) {
-  try { const p = token.split(".")[1]; return JSON.parse(atob(p.replace(/-/g, "+").replace(/_/g, "/"))).exp || 0; } catch { return 0; }
-}
-async function loadTokens(env) {
-  const raw = (await kvGet(env, "garmin_tokens")) || env.GARMIN_TOKENS_SEED;
-  if (!raw) throw new Error("No Garmin tokens: run the server login (see web/README.md)");
-  return JSON.parse(raw);
-}
-async function refreshTokens(env, t) {
-  const r = await fetch(DI_TOKEN_URL, {
-    method: "POST",
-    headers: { ...GARMIN_HEADERS, Authorization: "Basic " + btoa(t.di_client_id + ":"), "Content-Type": "application/x-www-form-urlencoded", "Cache-Control": "no-cache" },
-    body: new URLSearchParams({ grant_type: "refresh_token", client_id: t.di_client_id, refresh_token: t.di_refresh_token }),
-  });
-  if (!r.ok) throw new Error(`Garmin token refresh failed: ${r.status}`);
-  const d = await r.json();
-  const next = { di_token: d.access_token, di_refresh_token: d.refresh_token || t.di_refresh_token, di_client_id: t.di_client_id };
-  await kvSet(env, "garmin_tokens", JSON.stringify(next));
-  return next;
-}
-async function garmin(env, ctx, path, params, { method = "GET", json: payload } = {}) {
-  if (jwtExp(ctx.t.di_token) - Date.now() / 1000 < 300) ctx.t = await refreshTokens(env, ctx.t);
-  const url = API + path + (params ? "?" + new URLSearchParams(params) : "");
-  const opts = () => ({ method, headers: { ...GARMIN_HEADERS, Authorization: "Bearer " + ctx.t.di_token, ...(payload !== undefined ? { "Content-Type": "application/json" } : {}) }, body: payload !== undefined ? JSON.stringify(payload) : undefined });
-  let r = await fetch(url, opts());
-  if (r.status === 401) { ctx.t = await refreshTokens(env, ctx.t); r = await fetch(url, opts()); }
-  ctx.calls++;
-  if (r.status === 429) { await kvSet(env, "backoff_until", String(Date.now() + 30 * 60e3)); throw new Error("Garmin rate limit (429): pausing sync 30 min"); }
-  if (r.status === 204) return null;
-  if (!r.ok) throw new Error(`Garmin ${path}: ${r.status}`);
-  const txt = await r.text();
-  return txt ? JSON.parse(txt) : null;
-}
-
+// ---------------------------------------------------------------- moving, sync
 // Move the coach's workout (name starts "AEC") for a planned session on the Garmin calendar, so the watch shows it
 // on the new day. Picks the n-th AEC workout of that sport on the old date (n = position in the plan key).
 const GARMIN_SPORT = { running: "run", cycling: "bike", swimming: "swim", strength_training: "strength", lap_swimming: "swim", road_biking: "bike", indoor_cycling: "bike" };
@@ -125,14 +79,6 @@ async function garminMove(env, fromDate, toDate, family, n) {
   return { ok: true, msg: `Moved "${hit.workoutName}" on Garmin too: sync your watch.` };
 }
 
-const SPORT = k => {
-  k = (k || "").toLowerCase();
-  if (k.includes("swim")) return "swim";
-  if (/cycl|bik|ride|spin/.test(k)) return "bike";
-  if (/run|treadmill/.test(k)) return "run";
-  if (k.includes("strength") || k.includes("fitness_equipment") || k.includes("hiit")) return "strength";
-  return "other";
-};
 function lapRow(l) {
   return {
     d: pick(l, "distance", "distance_meters"), t: pick(l, "duration", "duration_seconds"), mt: pick(l, "movingDuration", "moving_duration_seconds"),
