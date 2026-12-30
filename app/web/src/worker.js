@@ -11,11 +11,17 @@
 
 import { chat } from "./chat.js";
 import { kvGet, kvSet, nowIso } from "./docs.js";
-import { SPORT, garmin, loadTokens } from "./garmin.js";
+import { SPORT, client, garmin, loadTokens, moveTo } from "./garmin.js";
+import { cloud, foreign, who } from "./access.js";
+import { mcp } from "./mcp.js";
+import { ready, tidy, whilePlanIsQuiet } from "./coach.js";
+import { loadState, localNow, readDoc } from "./docs.js";
+import { SETUP_PAGE, dataJs, pmcJs, seasonJs } from "./page.js";
 
 // Both come from wrangler.toml [vars], which tools/deploy_web.sh fills in from config.json
 let TZ = "Europe/Brussels", BACKFILL_FROM = null;
-const settings = env => { if (env.TZ) TZ = env.TZ; BACKFILL_FROM = isDate(env.BACKFILL_FROM) ? env.BACKFILL_FROM : addDays(localDate(), -60); };
+let zoneAt = 0;
+const settings = async env => { if (env.TZ && !zoneAt) TZ = env.TZ; if (cloud(env) && Date.now() - zoneAt > 3e5) { TZ = (await kvGet(env, "tz")) || env.TZ || TZ; zoneAt = Date.now(); } BACKFILL_FROM = isDate(env.BACKFILL_FROM) ? env.BACKFILL_FROM : addDays(localDate(), -60); };
 
 // ---------------------------------------------------------------- helpers
 const json = (data, status = 200, headers = {}) =>
@@ -43,6 +49,7 @@ function cookie(req, name) {
   return m ? m[1] : null;
 }
 async function isOwner(req, env) {
+  if (cloud(env)) return (await who(req, env)) === 200;   // in the cloud the login is Cloudflare Access; the PIN does not exist there
   // local screenshots only: needs the dev flag AND a localhost request (never set in production)
   if (env.DEV_FORCE_OWNER === "1" && new URL(req.url).hostname === "localhost") return true;
   const c = cookie(req, "coach_s");
@@ -227,6 +234,7 @@ async function api(req, env, url) {
     return json({ days: (r.results || []).map(({ updated_at, ...x }) => x) });
   }
   if (p === "/api/login" && m === "POST") {
+    if (cloud(env)) return json({ error: "Open the page again to sign in" }, 401);
     const ip = req.headers.get("cf-connecting-ip") || "?";
     const since = Date.now() - 15 * 60e3;
     const fails = await env.DB.prepare("SELECT COUNT(*) n FROM login_fail WHERE ip=? AND at>?").bind(ip, since).first();
@@ -289,7 +297,7 @@ async function api(req, env, url) {
     const from = prev?.to_date || orig;
     if (from === to_date) return json({ ok: true, garmin: null });
     let g;
-    try { g = await garminMove(env, from, to_date, k[2], Number(k[3])); } catch (e) { g = { ok: false, msg: "Couldn't reach Garmin (" + e.message + "): move it in the Garmin app." }; }
+    try { const w = cloud(env) && JSON.parse((await readDoc(env, "ids")) || "{}")[session_key]; g = w ? await moveTo(await client(env), w.id, [from], to_date) ? { ok: true, msg: `Moved "${w.name}" on Garmin too: sync your watch.` } : { ok: false, msg: "Not on the Garmin calendar for that day, so only the dashboard changed." } : cloud(env) ? { ok: false, msg: "This session is not on Garmin, so only the dashboard changed." } : await garminMove(env, from, to_date, k[2], Number(k[3])); } catch (e) { g = { ok: false, msg: "Couldn't reach Garmin (" + e.message + "): move it in the Garmin app." }; }
     if (to_date === orig) await env.DB.prepare("DELETE FROM moves WHERE session_key=?").bind(session_key).run();
     else await env.DB.prepare("INSERT INTO moves(session_key,to_date,garmin,updated_at) VALUES(?,?,?,?) ON CONFLICT(session_key) DO UPDATE SET to_date=excluded.to_date,garmin=excluded.garmin,updated_at=excluded.updated_at")
       .bind(session_key, to_date, g.msg, nowIso()).run();
@@ -363,10 +371,30 @@ const PIN_PAGE = `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta nam
 <form><h1>Your coach</h1><label for="p">PIN</label><input id="p" type="password" inputmode="numeric" autocomplete="current-password" required autofocus><button>Open</button><p role="alert"></p></form>
 <script>document.querySelector("form").onsubmit=async e=>{e.preventDefault();const r=await fetch("/api/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin:document.getElementById("p").value})});if(r.ok)location.reload();else document.querySelector("p").textContent=(await r.json().catch(()=>({}))).error||"That did not work"}</script></html>`;
 
+// The coach in the cloud: behind the login of Cloudflare, with the plan in the database and the connector for Claude.
+let drills = null;
+async function inCloud(req, env, url) {
+  const code = await who(req, env), p = url.pathname; if (code !== 200) return p === "/mcp" || p.startsWith("/api/") ? json({ error: code === 403 ? "This coach belongs to somebody else" : "Sign in first" }, code) : new Response(code === 403 ? "This coach belongs to somebody else." : "Sign in first.", { status: code, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+  if (foreign(req, url)) return json({ error: "Not from here" }, 403);
+  const script = t => new Response(t, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" } }), asset = q => env.ASSETS.fetch(new Request(new URL(q, url)));
+  try {
+    if (p === "/mcp") return await mcp(req, env);
+    await settings(env);
+    if (p.startsWith("/api/")) return p === "/api/move" && req.method === "PUT" ? await whilePlanIsQuiet(env, () => api(req, env, url)) : await api(req, env, url);
+    if (p === "/" || p === "/index.html") { if (ready(await loadState(env, [])).length) return new Response(SETUP_PAGE, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }); return env.ASSETS.fetch(req); }
+    if (p === "/reports.js") return script(`window.REPORTS = ${((await kvGet(env, "reports")) || "[]").replace(/</g, "\\u003c")};\n`);
+    if (p === "/data.js") { drills ??= await (await asset("/coach/swim_drills.json")).json(); return script(dataJs(await loadState(env, []), drills, localNow(TZ))); }
+    if (p === "/pmc.js") return script(pmcJs(await loadState(env, []), localDate()));
+    if (p === "/season.js") return script(seasonJs(await loadState(env)));
+    return env.ASSETS.fetch(req);
+  } catch (e) { console.error(p, e.stack); return p === "/mcp" || p.startsWith("/api/") ? json({ error: e.message }, 500) : new Response("Something went wrong. Try again in a minute.", { status: 500 }); }
+}
+
 export default {
   async fetch(req, env) {
-    settings(env);
     const url = new URL(req.url);
+    if (cloud(env)) return inCloud(req, env, url);
+    await settings(env);
     // PRIVATE = "1" (the default): nothing at all is shown without the PIN. With "0" everybody who has the link can look, except at notes, reports, check-ins and the chat.
     if (env.PRIVATE !== "0" && url.pathname !== "/api/login" && !isAdmin(req, env) && !(await isOwner(req, env))) {
       return url.pathname.startsWith("/api/") ? json({ error: "sign in first" }, 401) : new Response(PIN_PAGE, { status: 401, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
@@ -381,9 +409,9 @@ export default {
     return env.ASSETS.fetch(req);
   },
   async scheduled(event, env, ctx) {
-    settings(env);
+    await settings(env);
     const h = localHour();
     if (h >= 0 && h < 5) return; // quiet hours: nobody trains at 3am
-    ctx.waitUntil(syncGarmin(env).catch(() => {}));
+    ctx.waitUntil(syncGarmin(env).catch(() => {}).then(() => cloud(env) && tidy(env)).catch(() => {}));
   },
 };
