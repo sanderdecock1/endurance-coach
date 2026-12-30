@@ -2,7 +2,7 @@
 import { execFileSync } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { fileURLToPath } from 'url'; import { d1 } from './d1.mjs';
 const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), Real = Date, off = Real.parse('2027-03-10T09:00:00Z') - Real.now();
 globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + off); } static now() { return Real.now() + off; } };
-export const today = '2027-03-10';
+export const today = '2027-03-10', thisYear = new Real().getFullYear();   // the Python builders take the age from the real clock
 export function demo(...args) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ec_demo_')), py = process.env.PYTHON || 'python3', env = { ...process.env, DEMO_TODAY: today, COACH_ROOT: dir + '/t', PYTHONUTF8: '1', PYTHONPATH: path.join(repo, 'demo') };
   execFileSync(py, ['-c', `import make_demo; make_demo.make(r'${dir}/t', runner=${args.includes('runner') ? 'True' : 'False'}, fresh=${args.includes('fresh') ? 'True' : 'False'})`], { env });
