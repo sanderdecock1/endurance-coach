@@ -11,8 +11,10 @@ async function key(team, kid) {
   return certs.keys[kid];
 }
 export const cloud = env => !!env.ACCESS_AUD;
+const seen = new WeakMap();
 /** 200 = the owner, 401 = nobody, 403 = somebody else */
-export async function who(req, env) {
+export function who(req, env) { if (!seen.has(req)) seen.set(req, look(req, env)); return seen.get(req); }   // once for each request
+async function look(req, env) {
   const t = req.headers.get("cf-access-jwt-assertion"); if (!t || !env.ACCESS_TEAM || !env.OWNER_EMAIL) return 401;
   try {
     const [h, p, s] = t.split("."), head = part(h), c = part(p), now = Date.now() / 1000; if (head.alg !== "RS256") return 401;

@@ -23,10 +23,14 @@ export const SPORT = k => {
 function jwtExp(token) {
   try { const p = token.split(".")[1]; return JSON.parse(atob(p.replace(/-/g, "+").replace(/_/g, "/"))).exp || 0; } catch { return 0; }
 }
+/** the tokens in the database, unless the owner signed in again since: then the new sign-in (a secret of the Worker) wins once */
 export async function loadTokens(env) {
-  const raw = (await kvGet(env, "garmin_tokens")) || env.GARMIN_TOKENS_SEED;
-  if (!raw) throw new Error("No Garmin tokens: run the server login (see docs/cloud.md)");
-  return JSON.parse(raw);
+  const kept = await kvGet(env, "garmin_tokens"), seed = env.GARMIN_TOKENS_SEED; if (!kept && !seed) throw new Error("Garmin is not signed in yet (see docs/cloud.md)");
+  if (!seed) return JSON.parse(kept);
+  const mark = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(seed)))].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 32), known = await kvGet(env, "garmin_seed");
+  if (known === mark && kept) return JSON.parse(kept);
+  await kvSet(env, "garmin_seed", mark); if (kept && !known) return JSON.parse(kept);   // a site from before this rule: its tokens are newer than the seed
+  await kvSet(env, "garmin_tokens", seed); await kvSet(env, "backoff_until", "0"); return JSON.parse(seed);
 }
 /** one refresh at a time: Garmin gives a new refresh token each time, so two at once would throw the login away. Who waits takes the tokens the other one got */
 async function refreshTokens(env, t) {

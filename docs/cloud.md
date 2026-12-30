@@ -1,0 +1,30 @@
+# The coach in the cloud
+
+Everything runs on your own Cloudflare account: the dashboard, the plan, the notes, the sync with Garmin and the connector for Claude. No computer of yours has to be on. You open the dashboard anywhere and sign in, and you talk to your coach in the Claude app on any device.
+
+| Part | Where |
+|---|---|
+| Dashboard, rules, Garmin sync, connector | one Cloudflare Worker, `coach` (`app/web/src`) |
+| Plan, settings, notes, activities, health, changes | one D1 database (`app/web/schema.sql`) |
+| Login | Cloudflare Access, for one email address. The Worker checks the signature again (`access.js`) |
+| The coach | Claude, with the connector `https://<your address>/mcp` (`mcp.js`, guide in `app/web/coach/`) |
+
+It fits in the free plans of Cloudflare. Cloudflare asks for a payment method to switch the login on, also for the free plan. Claude needs a plan with custom connectors.
+
+## Setting it up
+1. **Cloudflare:** make an account, switch on Zero Trust (Free) and open Workers & Pages once, so you get a `workers.dev` name.
+2. **Login first:** Zero Trust, Access, Applications: a self-hosted application for `coach.<name>.workers.dev` with one policy, *Allow* for your email address. Under advanced settings: Managed OAuth on, with the redirect address `https://claude.ai/api/mcp/auth_callback`. Note the application audience tag (AUD).
+3. **Worker and database:** an empty Worker `coach` and a D1 database `coach`. Secrets of the Worker: `ACCESS_TEAM` (`<team>.cloudflareaccess.com`), `ACCESS_AUD`, `OWNER_EMAIL`, `TZ` (such as `Europe/Brussels`). Preview addresses off.
+4. **Code:** Worker, Settings, Build, Connect: your fork of this repo. Deploy command `bash app/tools/deploy_cloud.sh`. Build variable `D1_ID` = the id of the database. Every push to that branch goes online. To try it with an invented athlete, use a second database with `D1_NAME=coach-demo` and `DEMO=1`.
+5. **Garmin:** on a computer with this repo, after `python setup.py`: `python setup.py --window garmin-cloud`. The password goes to Garmin only, the sign-in goes straight to the vault of your Worker. The same command again when Garmin asks for a new sign-in.
+6. **Claude:** Settings, Connectors, Add custom connector: `https://coach.<name>.workers.dev/mcp`. Then say: "Help me set up my coach."
+
+An existing `~/.training` can come along: `python app/tools/to_cloud.py out.sql`, load it into the empty database with `npx wrangler d1 execute coach --remote --file out.sql`, and delete the file. Afterwards switch off the weekly tasks of the local setup, or two coaches work on one calendar.
+
+## How a change goes
+Claude proposes, the rules check it, you say yes, the workouts go to Garmin, the plan is saved in one step, and the old workouts go away. If Garmin or the database fails before the plan is saved, nothing changes. What is left behind on Garmin is cleaned up at the next sync. Every change of the plan or the settings can be undone, the newest first. Only workouts that this coach made and that are still called `AEC …` are ever removed.
+
+Planning on Sunday without asking works with a scheduled task in Claude that uses `plan_week`. It stays off until you ask your coach to switch it on (`auto_plan`).
+
+## Not in the cloud version
+Zwift files, route loops, the 3D exercises and the chat on the dashboard itself. They stay in the local setup.

@@ -21,7 +21,7 @@ import { SETUP_PAGE, dataJs, pmcJs, seasonJs } from "./page.js";
 // Both come from wrangler.toml [vars], which tools/deploy_web.sh fills in from config.json
 let TZ = "Europe/Brussels", BACKFILL_FROM = null;
 let zoneAt = 0;
-const settings = async env => { if (env.TZ && !zoneAt) TZ = env.TZ; if (cloud(env) && Date.now() - zoneAt > 3e5) { TZ = (await kvGet(env, "tz")) || env.TZ || TZ; zoneAt = Date.now(); } BACKFILL_FROM = isDate(env.BACKFILL_FROM) ? env.BACKFILL_FROM : addDays(localDate(), -60); };
+const settings = async env => { if (env.TZ && !zoneAt) TZ = env.TZ; if (cloud(env) && Date.now() - zoneAt > 3e5) { TZ = (await kvGet(env, "tz")) || env.TZ || TZ; zoneAt = Date.now(); } BACKFILL_FROM = isDate(env.BACKFILL_FROM) ? env.BACKFILL_FROM : addDays(localDate(), cloud(env) ? -120 : -60); };
 
 // ---------------------------------------------------------------- helpers
 const json = (data, status = 200, headers = {}) =>
