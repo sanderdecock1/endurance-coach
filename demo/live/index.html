@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Endurance Coach, live demo</title><meta name="description" content="Try the training dashboard of Endurance Coach with an invented triathlete or an invented runner."><meta name="theme-color" content="#0a2a5c">
+<link rel="preload" href="triathlon/fonts/hankengrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:HG;src:url(triathlon/fonts/hankengrotesk.woff2) format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box}body{margin:0;min-height:100svh;font:400 17px/1.5 HG,system-ui,sans-serif;color:#0d1c33;background:#e9eef5 linear-gradient(#0f4a9c,#3f7fc4 460px,#e9eef5 760px) no-repeat}
+main{max-width:1160px;margin:0 auto;padding:clamp(36px,8vh,84px) 20px 48px}h1{margin:0;color:#fff;font-weight:600;font-size:clamp(34px,6vw,60px);line-height:1.05;letter-spacing:-.025em;text-wrap:balance}
+.in{color:#fff;max-width:56ch;margin:16px 0 32px;font-size:19px}.two{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
+.go{display:block;background:#fff;border-radius:20px;overflow:hidden;color:inherit;text-decoration:none;box-shadow:0 10px 34px rgba(6,28,66,.2);transition:transform .2s ease-out}.go:hover{transform:translateY(-4px)}.go:focus-visible,p a:focus-visible{outline:3px solid #0d1c33;outline-offset:3px}
+.go img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}.go div{padding:18px 22px 22px}.go h2{margin:0;font-weight:600;font-size:25px;letter-spacing:-.015em}.go p{margin:4px 0 14px;color:#46566f}.go span{display:inline-block;background:#0d2345;color:#fff;border-radius:12px;padding:11px 18px;font-weight:600}
+.tx{margin:30px 0 0;max-width:68ch;color:#33435c}.tx a{color:#0b51ad}@media(prefers-reduced-motion:reduce){.go{transition:none}.go:hover{transform:none}}
+</style></head><body><main>
+<h1>Try the dashboard</h1><p class="in">A personal coach built on Claude Code and your Garmin watch. Click around as Alex, 53 days before the race.</p>
+<div class="two">
+<a class="go" href="triathlon/"><img src="triathlon.webp" width="1920" height="1080" alt="The triathlon dashboard with today's bike workout and the way to Ironman Thun"><div><h2>Triathlon</h2><p>Swim, bike, run and strength, on the way to Ironman Thun.</p><span>Open the triathlon demo</span></div></a>
+<a class="go" href="running/"><img src="running.webp" width="1920" height="1080" alt="The running dashboard with today's threshold run and the way to the marathon"><div><h2>Running</h2><p>Running and strength, on the way to a first marathon.</p><span>Open the running demo</span></div></a>
+</div>
+<p class="tx"><b>What is real here?</b> The dashboard is. Alex and all the training and health data are invented, and it is always 12 May 2027. You can change anything: it stays in this browser tab. The coach in the chat has a few ready-made answers, in your own setup Claude answers.</p>
+<p class="tx"><a href="https://github.com/w8jm89sjyp-code/endurance-coach">Set it up for yourself on GitHub</a> · <a href="NOTICE.txt">Maps, 3D figures and other sources</a></p>
+</main></body></html>

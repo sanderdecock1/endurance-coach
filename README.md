@@ -1,6 +1,8 @@
 # Endurance Coach
 
-A personal coach for swimming, cycling, running and triathlon, built on [Claude Code](https://code.claude.com/docs) and your Garmin watch. It makes your plan, sends the workouts to your watch, looks at how your training and your body are doing, and adjusts the plan every week. Your own dashboard shows it all.
+A personal coach for running, cycling, swimming and triathlon, built on [Claude Code](https://code.claude.com/docs) and your Garmin watch. It makes your plan, sends the workouts to your watch, looks at how your training and your body are doing, and adjusts the plan every week. Your own dashboard shows it all.
+
+**[Try the live demo](https://w8jm89sjyp-code.github.io/endurance-coach/)** in your browser, as [a triathlete](https://w8jm89sjyp-code.github.io/endurance-coach/triathlon/) or as [a runner](https://w8jm89sjyp-code.github.io/endurance-coach/running/). Nothing to install, and all the data in it is invented.
 
 ![The wall dashboard: today's workout, the week, the weather, your body and the way to the race, in front of the Alps](docs/wall.webp)
 
@@ -50,6 +52,13 @@ The exercises in your plan move in 3D. Turn them around, see which muscles work,
 
 *Routes and 3D exercises are extras: ask your coach to set them up when the rest works.*
 
+### Only running? That works too
+Tell your coach which race you train for, from a 5 km to a marathon. Swimming and cycling disappear from the plan and the dashboard. On the race page you slide your pace and see your finish time, your splits and what to eat on the way.
+
+| | |
+|---|---|
+| ![The wall dashboard of a runner](docs/wall-runner.webp) | ![The race page of a marathon runner: 3h46, with the time at 10 km, halfway, 30 km and 40 km](docs/race-runner.webp) |
+
 ### A page for every detail
 
 | | |
@@ -80,7 +89,7 @@ Claude installs everything and tells you what it needs from you, such as signing
 
 No `git` yet? Windows: `winget install Git.Git`. macOS: `xcode-select --install`.
 
-**Just looking?** With Python and Node.js you can see the dashboard with the invented athlete: `python demo/run.py`
+**Just looking?** Open the [live demo](https://w8jm89sjyp-code.github.io/endurance-coach/). On your own computer, with Python and Node.js: `python demo/run.py`, or `python demo/run.py --runner`.
 
 ## Good to know
 - **Your data stays yours.** Your plan and notes are on your computer. With the online dashboard, a copy goes to your own free Cloudflare account. Claude reads your training data when it coaches you.

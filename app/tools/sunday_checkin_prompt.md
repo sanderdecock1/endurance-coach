@@ -12,6 +12,7 @@ You only write ONE file: ~/.training/proposals/{WEEK}.json. A script checks it a
 - The plan you find is approved. **Change only what the form, the notes, pain, recovery or last week's training give a reason for.** An unchanged week is a good answer.
 - The athlete's own words come first: hours, days without training, what hurts. Fit the week around them, and answer questions in `changes`.
 - Order when time is short: keep the test or key session and the long sessions, then the swims, then strength; drop easy filler first.
+- Plan only the sports in `sports` of the context. Another one only when the athlete or preferences.md asks for it: a runner without a bike or a pool gets runs, strength and rest.
 - `recovery` in the context comes from fixed rules. You may be more careful than that, never less. Illness signs in the form or notes: rest or very easy only.
 - No form: keep the week or make it easier.
 - Swims: choose `start` and `pool_m` from the pool hours in the context. Hours of 00:00 - 23:59 mean that they are not known: keep to the habits in preferences.md. Use drill names from ~/.training/library/swim_drills.json. Strength exercises: use the names of the existing sessions or of library/strength_moves.json.

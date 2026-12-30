@@ -16,7 +16,7 @@ window.App = (function () {
   const ZONES = { rec: 'Rest', z1: 'Very easy', z2: 'Easy', z3: 'Tempo', ss: 'Sweet spot', z4: 'Threshold', z5: 'Fast', test: 'Test', drill: 'Drill', strength: 'Strength', unk: 'Unknown' };
   const fam = s => ORDER.includes(s) ? s : s === 'brick' ? 'bike' : 'other';
   const note = D.block?.note || '', num = r => +((note.match(r) || [])[1]) || null, er = (D.zones?.run || '').match(/HR (\d+)[–-](\d+)/);
-  const Z = { ftp: D.thresholds?.ftp || num(/FTP\s*(\d+)/), lthr: D.thresholds?.lthr || num(/LTHR\s*(\d+)/) }; Z.easy = er ? [+er[1], +er[2]] : [Math.round((Z.lthr || 175) * .78), Math.round((Z.lthr || 175) * .85)];
+  const Z = { ftp: D.thresholds?.ftp || num(/FTP\s*(\d+)/), lthr: D.thresholds?.lthr || num(/LTHR\s*(\d+)/), tp: (m => m ? +m[1] * 60 + +m[2] : null)(String(D.thresholds?.threshold_pace || '').match(/^(\d+):(\d\d)$/)) }; Z.easy = er ? [+er[1], +er[2]] : [Math.round((Z.lthr || 175) * .78), Math.round((Z.lthr || 175) * .85)];
   const cap = t => t.replace(/^./, c => c.toUpperCase()), title = s => { const p = (s.title || '').split(' — '); return cap(p.length > 1 && s.sport !== 'strength' ? p.slice(1).join(' — ') : (s.title || '').replace(' — ', ': ')); };
 
   // ---------- plan: the coach's days, with your own moves applied (a session keeps its original key)
@@ -24,6 +24,7 @@ window.App = (function () {
   const S = { owner: false, activities: [], matches: {}, moves: {}, comments: {}, last_sync: null, sync_error: null, live: false, laps: {}, health: null, checkins: {} };
   const RACE = SEASON.race.short || SEASON.race.name, HOME = D.place || { lat: 46.74, lon: 7.65, tz: 'Europe/Zurich' }; // the race in a few words; where the athlete lives (sun and weather)
   const A = { D, P, SEASON, RACE, HOME, S, Z, planDays: base, planBy: {}, MX: { byKey: {}, extra: {} } };
+  A.does = k => !!(SEASON.course || {})[{ swim: 'swim_m', bike: 'bike_km', run: 'run_km' }[k]] || S.activities.some(a => a.sport === k && a.date >= SEASON.start) || base.some(d => (d.sessions || []).some(s => fam(s.sport) === k)); // is this sport part of the season? The rest is left out
   function rematch() {
     const by = Object.fromEntries(base.map(d => [d.date, { ...d, sessions: [] }]));
     for (const d of base) for (const s of d.sessions || []) { const to = S.moves[s.key] && S.moves[s.key] !== d.date ? S.moves[s.key] : d.date; s.plan_date = d.date; s.moved_from = to !== d.date ? d.date : null; (by[to] = by[to] || { date: to, sessions: [] }).sessions.push(s); }

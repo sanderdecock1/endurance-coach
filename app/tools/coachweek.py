@@ -83,6 +83,7 @@ def context(mon, now=None, pool=None):
     sw = {}
     for a in past:
         if a["sport"] == "swim": k = (D(a["date"]) - timedelta(D(a["date"]).weekday())).isoformat(); sw[k] = sw.get(k, 0) + (a.get("distance_m") or 0)
+    course = rd(T / "plans/season_outline.json").get("course") or {}; dry = bool(course) and not course.get("swim_m") and not sw   # a race without swimming, and never in the pool
     lw = [r for r in rows(T / "metrics/daily_load.csv") if plus(mon, -21) <= r["date"] < mon]; avg_load = sum(float(r["load"]) for r in lw) / 3
     seas = rd(T / "plans/season_outline.json"); wk = lambda m: (D(m) - D(seas["start"])).days // 7
     phase = lambda m: next((p for p in seas["phases"] if p["from"] <= wk(m) <= p["to"]), None)
@@ -95,7 +96,7 @@ def context(mon, now=None, pool=None):
     if form and form.get("hours") is not None: lim["minutes"] = round(form["hours"] * 60)
     if not form: lim["load"] = ref["load"] if ref else round(min(top[1], avg_load or top[1]))
     if recovery == "poor": c = round(POOR_CUT * (ref["load"] if ref else top[1])); lim["load"] = min(c, lim["load"] or c)
-    lim["long_run_min"] = round(max(ref["long_run_min"] if ref else 0, max(run21, default=0) + LONG_PLUS)); lim["swim_m"] = round(max(ref["swim_m"] if ref else 0, SWIM_PLUS * max(sw.values(), default=0), 0 if ref else 3000))
+    lim["long_run_min"] = round(max(ref["long_run_min"] if ref else 0, max(run21, default=0) + LONG_PLUS)); lim["swim_m"] = round(max(ref["swim_m"] if ref else 0, SWIM_PLUS * max(sw.values(), default=0), 0 if ref or dry else 3000))
     if calf > PAIN_OK: lim["long_run_min"] = min(40, lim["long_run_min"])
     lim["no_hard"] = sorted({s for s, bad in (("run", calf > PAIN_OK), ("swim", shoulder > PAIN_OK), ("bike", False)) if bad} | ({"run", "bike", "swim"} if recovery == "poor" else set()))
     if pool is None:
@@ -104,7 +105,8 @@ def context(mon, now=None, pool=None):
         except Exception as e: pool = None; print("pool hours not available:", e)
     ids = rd(IDS, {}); keys = keyed([cur[x] for x in W if x in cur]); moves = {m["session_key"]: m["to_date"] for m in ex.get("moves", [])}
     asked = rd(T / "plans/questions.json", {"asked": []})["asked"]
-    return {"week": mon, "days": W, "made_at": now.isoformat(timespec="seconds"), "can_change_from": max(first, mon), "form": form, "form_missing": not form, "earlier_forms": [f for k, f in forms.items() if k < plus(mon, -7)],
+    sports = sorted({k for k, c in (("swim", "swim_m"), ("bike", "bike_km"), ("run", "run_km")) if course.get(c)} | {s["sport"] for d in plan["days"] if d["date"] >= plus(mon, -56) for s in d["sessions"]} | {a["sport"] for a in past if a["date"] >= plus(mon, -56) and a["sport"] in ("swim", "bike", "run", "strength")})
+    return {"week": mon, "days": W, "sports": sports, "made_at": now.isoformat(timespec="seconds"), "can_change_from": max(first, mon), "form": form, "form_missing": not form, "earlier_forms": [f for k, f in forms.items() if k < plus(mon, -7)],
             "session_notes": notes, "recovery": recovery, "recovery_signs": signs, "pain": {"calf": calf, "shoulder": shoulder}, "limits": lim, "approved_week": ref,
             "planned_now": [{"key": k, "date": d, "on_garmin": k in ids, "test": is_test(s), "moved_by_athlete_to": moves.get(k), "session": s} for k, (d, s) in keys.items()],
             "tests_this_week": [k for k, (d, s) in keyed(approved).items() if is_test(s)], "pool": dict(zip(W, [{"50": p[0], "25": p[1], "note": p[2]} for p in pool])) if pool else None,

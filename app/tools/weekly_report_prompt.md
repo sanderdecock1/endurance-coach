@@ -26,7 +26,7 @@ Short verdict (2–3 sentences), then a table: Day | Planned | Done | Notes. Tot
 ## Recovery & load
 HRV, sleep, RHR, readiness trend in a few bullets; CTL/ATL/TSB + ramp; anything amber/red.
 ## Niggles
-Everything in injuries.md and the pain scores: what the data suggests and what to log. Ask for pain scores if long runs or heavy swim weeks happened.
+Everything in injuries.md and the pain scores: what the data suggests and what to log. Ask for pain scores if long runs or heavy swim weeks happened. Leave out sports the athlete does not do, also in the totals.
 ## Coming week
 Table: Day | Session | Key target. Then 2–4 bullets: focus of the week, what matters most, what to drop if life gets busy, pool notes.
 ## Coach's note

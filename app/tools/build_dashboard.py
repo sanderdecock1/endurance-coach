@@ -54,7 +54,7 @@ data = {
  "moves_host": CF.get("moves_host"), "routes": (ROOT / "routes/routes-run.json").exists(),
  "goal": CF["goal"], "races": CF.get("races") or [{"priority": "A", **CF["goal"]}],
  "block": {"name": plan["block"], "note": (f"Targets use FTP {FTP} W, " if FTP else "Targets use ") + f"LTHR {LT}, easy-run HR ≤{E1}."},
- "thresholds": {"ftp": FTP, "lthr": LT},
+ "thresholds": {"ftp": FTP, "lthr": LT, "threshold_pace": TP},
  "zones": {"bike": f"Z1 <{round(FTP*.55)} W · Z2 {round(FTP*.65)}–{round(FTP*.72)} W · SS {round(FTP*.88)}–{round(FTP*.92)} W · FTP {FTP} W" if FTP else "FTP: set after the bike test",
            "run": f"Easy HR {E0}–{E1} · Threshold HR {LT} (~{TP}/km)", "swim": f"CSS {CSS} per 100 m" if CSS else "CSS: set after the swim test"},
  **({"readiness": json.loads((ROOT / "dashboard/readiness.json").read_text(encoding="utf-8"))} if (ROOT / "dashboard/readiness.json").exists() else {}),

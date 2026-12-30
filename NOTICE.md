@@ -3,6 +3,7 @@
 |---|---|---|
 | Coaching skill, `skills/adaptive-endurance-coach` (changed) | freezin-tm | MIT, see `LICENSE` in that folder |
 | 3D exercise player, `app/web_next/moves/player`, `public/moves3d.js`, `moves.json` (changed) | [TalktoFit 3D exercises](https://github.com/cihataykas/talktofit-3d-exercises), Mustafa Cihat Aykas | MIT, see `LICENSE` there |
+| 3D files in the live demo (branch `gh-pages`, 21 of the 680 exercises) | the same two projects | MIT, see `moves-data` there |
 | Exercise data | [gym3d](https://github.com/devteamdrew/gym3d) | MIT, see `gym3d-LICENSE.txt` there |
 | Example loops, `demo/routes` | made with [BRouter](https://github.com/abrensch/brouter) from [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors | ODbL |
 | three.js, in `moves3d.js` | three.js authors | MIT |

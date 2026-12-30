@@ -1,4 +1,4 @@
-// The sums behind "race your old self", "did you hold it" and the race simulator. Pure functions, no DOM (tested in tools/test_lab.js).
+// The sums behind "race your old self", "did you hold it" and the race simulator. Pure functions, no DOM (tested in tests/test_race.cjs).
 (function (root) {
   const G = 9.81, mean = a => a.reduce((t, v) => t + v, 0) / a.length;
 
@@ -42,10 +42,16 @@
     let t = 0; for (const l of legs) { l.at = t; t += l.s; }
     return { legs, total, swim, ride, run, kmh: bike_km / ride * 3600, burn: Math.round((o.watts * ride / 1000 + c.kg * run_km + 1000) / 100) * 100, carbs: Math.round((80 * ride / 3600 + 60 * run / 3600) / 10) * 10 };
   }
+  // a race with only running. o: run s/km (the average), split: how much slower the second half is, in s/km. Up and down again costs 2 m for every metre climbed, as in flatEq
+  function runRace(o, c) {
+    const km = c.run_km + 2 * Math.min(c.climb || 0, c.run_km * 60) / 1000, a = o.run - (o.split || 0) / 2, b = o.run + (o.split || 0) / 2, at = f => km * (Math.min(f, .5) * a + Math.max(0, f - .5) * b), total = at(1), eat = total > 9000 ? 60 : total > 4500 ? 40 : 0;
+    return { km, total, at, half: at(.5), eat, carbs: Math.round(eat * total / 36000) * 10 };
+  }
+  const predict = (thr, km) => 3600 * Math.pow(km * thr / 3600, 1.06) / km; // Riegel: threshold pace (s/km) is what you hold for about an hour, longer is slower
   function solve(goal, base, c, lim) { // same effort more or less in all three sports until the goal time fits
     const cl = (v, [a, b]) => Math.max(a, Math.min(b, v)), at = e => ({ swim: cl(base.swim / (1 + e * .5), lim.swim), watts: cl(base.watts * (1 + e), lim.watts), run: cl(base.run / (1 + e), lim.run) }); let a = -.5, b = .8;
     for (let i = 0; i < 40; i++) { const e = (a + b) / 2; race(at(e), c).total > goal ? a = e : b = e; } const o = at((a + b) / 2); return { swim: Math.round(o.swim), watts: Math.round(o.watts), run: Math.round(o.run) };
   }
-  const api = { track, duel, twin, place, drift, bike, race, solve, mean };
+  const api = { track, duel, twin, place, drift, bike, race, runRace, predict, solve, mean };
   if (typeof module !== 'undefined') module.exports = api; else root.Lab = api;
 })(this);

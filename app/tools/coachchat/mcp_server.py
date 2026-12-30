@@ -10,7 +10,7 @@ facts = lambda mon: X.week_facts(X.monday(mon), X.C.rd(JOB / "export.json"), sai
 @M.tool()
 def week(date: str) -> str:
     """Everything about the week of this date (YYYY-MM-DD): every session with all its steps and key, limits, recovery, pain, pool hours, the check-in form and notes."""
-    c = facts(date); return json.dumps({k: c[k] for k in ("week", "today", "suggested_week", "planned_now", "limits", "recovery", "recovery_signs", "pain", "pool", "form", "session_notes", "phase", "hours_range", "thresholds")}, ensure_ascii=False)
+    c = facts(date); return json.dumps({k: c[k] for k in ("week", "today", "sports", "suggested_week", "planned_now", "limits", "recovery", "recovery_signs", "pain", "pool", "form", "session_notes", "phase", "hours_range", "thresholds")}, ensure_ascii=False)
 
 @M.tool()
 def propose_change(week: str, summary: str, reason: str, changes: list[dict]) -> str:

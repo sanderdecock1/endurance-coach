@@ -58,7 +58,7 @@ bash ~/.training/tools/deploy_web.sh          # only with an online dashboard
 ```
 - `start` is a Monday. Weeks count from 0. The phases together cover every week up to and including the race week, without gaps.
 - `sketch`: hours per week for weeks without sessions. `range`: the words that go with it.
-- `course`: the race simulator needs `swim_m`, `bike_km` and `run_km`, so leave them out for a race that is not a triathlon. A run only: `{"run_km": 42.195}`.
+- `course`: what the race simulator and the season chart use. A triathlon has `swim_m`, `bike_km` and `run_km`; a run only `run_km`, such as `{"run_km": 42.195, "climb_m": 120, "start": "09:30"}`. Other races get no simulator: fill in only what is part of the race. Sports that are not in the race, the plan or the activities stay off the dashboard.
 - `short` is used in headings: keep it to one or two words.
 - `race_estimate`, after the tests: `{"low_s": 41400, "high_s": 45000, "as_of": "2027-03-20", "note": "…", "legs": [["Swim", 4500, 5000]]}`.
 - `trip` (optional, for fun): `{"stops": [["Brussels", 50.85, 4.35], ["Bern", 46.95, 7.45]]}`. All kilometres laid out between cities. The map only covers Belgium, Luxembourg, eastern France, western Germany and Switzerland (46.3 to 51.7 north, 2.1 to 9.7 east); with a stop outside it the card is not shown.
