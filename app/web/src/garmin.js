@@ -29,8 +29,8 @@ export async function loadTokens(env) {
   if (!seed) return JSON.parse(kept);
   const mark = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(seed)))].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 32), known = await kvGet(env, "garmin_seed");
   if (known === mark && kept) return JSON.parse(kept);
-  await kvSet(env, "garmin_seed", mark); if (kept && !known) return JSON.parse(kept);   // a site from before this rule: its tokens are newer than the seed
-  await kvSet(env, "garmin_tokens", seed); await kvSet(env, "backoff_until", "0"); return JSON.parse(seed);
+  const old = kept && !known; if (!old) { await kvSet(env, "garmin_tokens", seed); await kvSet(env, "backoff_until", "0"); }   // a site from before this rule: its tokens are newer than the seed
+  await kvSet(env, "garmin_seed", mark); return JSON.parse(old ? kept : seed);   // the mark last: cut off halfway, it just does it again
 }
 /** one refresh at a time: Garmin gives a new refresh token each time, so two at once would throw the login away. Who waits takes the tokens the other one got */
 async function refreshTokens(env, t) {

@@ -3,6 +3,7 @@ A personal endurance coach for Claude Code: a coaching skill, a Garmin connectio
 
 - **Somebody wants to install, continue or repair it:** follow `SETUP.md` from the top. `python setup.py --check` shows how far they are.
 - **Somebody wants coaching:** use the skill `adaptive-endurance-coach`. Their data is in `~/.training/`, never in this repo.
+- **Somebody wants it in the cloud** (login, no computer that stays on, talking in the Claude app): `docs/cloud.md`.
 - **Somebody wants to change the code:** work here, not in `~/.training`. `python tests/run.py` runs all tests, `python demo/run.py` shows the dashboard with an invented athlete, `python setup.py` puts the new version in `~/.training`.
 
 Rules
