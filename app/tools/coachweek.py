@@ -248,10 +248,10 @@ def check_exec(n, s, r, on_garmin, th):
             if sum(q in st for q in ("s", "m", "reps", "lap")) != 1: E.append(f"{n}: every exec step needs exactly one of s, m, reps, lap")
             for q in ("hr", "w"):
                 if q in st and not (len(st[q]) == 2 and 0 < st[q][0] < st[q][1]): E.append(f"{n}: {q} must be [low, high]")
-            if "w" in st and (s["sport"] != "bike" or st["w"][1] > 2.0 * th["ftp"]): E.append(f"{n}: watts are not possible here")
+            if "w" in st and (s["sport"] != "bike" or st["w"][1] > 2.0 * (th["ftp"] or 0)): E.append(f"{n}: watts are not possible here")
             if "pace" in st and not mps(st["pace"][0], s["sport"]) < mps(st["pace"][1], s["sport"]): E.append(f"{n}: pace must be [slow, fast]")
             if easy and s["sport"] == "run" and "hr" in st and st["hr"][1] > th["easy_hr"][1]: E.append(f"{n}: an easy run stays at {th['easy_hr'][1]} bpm or lower")
-            if easy and s["sport"] == "bike" and "w" in st and st.get("s", 0) > 60 and st["w"][1] > 0.77 * th["ftp"]: E.append(f"{n}: an easy ride stays under {round(.77 * th['ftp'])} W")
+            if easy and s["sport"] == "bike" and "w" in st and st.get("s", 0) > 60 and th["ftp"] and st["w"][1] > 0.77 * th["ftp"]: E.append(f"{n}: an easy ride stays under {round(.77 * th['ftp'])} W")
         if s["sport"] in ("run", "bike") and not any("m" in q or "lap" in q for q in exec_flat(x)):
             t = exec_total(x, "s") / 60
             if abs(t - s["duration_min"]) > max(3, .06 * s["duration_min"]): E.append(f"{n}: exec adds up to {t:.0f} min, but duration_min is {s['duration_min']}")
