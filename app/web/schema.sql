@@ -58,3 +58,19 @@ CREATE INDEX IF NOT EXISTS chat_conv ON chat(conv, updated_at);
 CREATE INDEX IF NOT EXISTS chat_open ON chat(state, pstate);
 CREATE INDEX IF NOT EXISTS chat_card ON chat(pstate);
 CREATE INDEX IF NOT EXISTS courses_state ON courses(state);
+
+-- ---- the coach in the cloud (src/docs.js, coach.js): what the local setup keeps as files in ~/.training
+-- path: config, plan, ids, season, questions, decisions, baseline:<monday>, suggested:<monday> (JSON) and profile, injuries, preferences, race_calendar, facilities, nutrition (text). by = the change that wrote it last
+CREATE TABLE IF NOT EXISTS docs (path TEXT PRIMARY KEY, body TEXT NOT NULL, by INTEGER, updated_at TEXT);
+-- Every change of the plan or the settings. state: open (proposed) | applying | applied | failed | undoing | undone. moves = [[session_key, day before, day after]]
+CREATE TABLE IF NOT EXISTS changes (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, summary TEXT NOT NULL, body TEXT, moves TEXT, state TEXT NOT NULL, note TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+-- The documents as they were before a change (body NULL = there was none), so it can be undone
+CREATE TABLE IF NOT EXISTS history (change INTEGER NOT NULL, path TEXT NOT NULL, body TEXT, by INTEGER, PRIMARY KEY (change, path));
+-- Load of what was done, one row per activity
+CREATE TABLE IF NOT EXISTS loads (id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, sport TEXT NOT NULL, load REAL NOT NULL, method TEXT NOT NULL, activity_id TEXT UNIQUE, note TEXT);
+CREATE INDEX IF NOT EXISTS loads_date ON loads(date);
+-- The private log of the coach: decisions and notes, newest last
+CREATE TABLE IF NOT EXISTS log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL);
+-- The workouts the coach made on Garmin. state: new (not in the plan yet) | live | old (has to go) | gone | kept (renamed by the athlete, so not touched). new and old are cleaned up later when something went wrong halfway
+CREATE TABLE IF NOT EXISTS workouts (id INTEGER PRIMARY KEY, key TEXT NOT NULL, day TEXT NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL, state TEXT NOT NULL, updated_at TEXT);
+CREATE INDEX IF NOT EXISTS workouts_state ON workouts(state);
