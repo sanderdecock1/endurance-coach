@@ -10,10 +10,14 @@ def js(p, d=None): p = ROOT / p; return json.loads(p.read_text(encoding="utf-8")
 def text(p): p = ROOT / p; return p.read_text(encoding="utf-8") if p.exists() else ""
 
 def sql(snapshot=None):
-    out = []; doc = lambda path, body: body and out.append(row("docs", path=path, body=body if isinstance(body, str) else json.dumps({k: x for k, x in body.items() if k != "_about"} if isinstance(body, dict) else body, ensure_ascii=False, separators=(",", ":")), updated_at=NOW))
+    out = []
+    def doc(path, body):
+        if not body: return
+        t = body if isinstance(body, str) else json.dumps({k: x for k, x in body.items() if k != "_about"} if isinstance(body, dict) else body, ensure_ascii=False, separators=(",", ":"))
+        out.append(row("docs", path=path, body=t[:20000], updated_at=NOW)); out.extend(f"UPDATE docs SET body=body||{v(t[i:i + 20000])} WHERE path={v(path)};" for i in range(20000, len(t), 20000))   # D1 takes at most 100 KB in one statement
     for path, f in dict(config="config.json", plan="plans/sessions.json", ids="plans/garmin_ids.json", season="plans/season_outline.json", questions="plans/questions.json", decisions="dashboard/decisions.json").items(): doc(path, js(f))
     for kind, d in (("suggested", "reports/suggested"), ("baseline", "plans/baseline"), ("suggested", "plans/suggested")):
-        for f in sorted((ROOT / d).glob("????-??-??.json")): out[:] = [x for x in out if f"'{kind}:{f.stem}'" not in x]; doc(f"{kind}:{f.stem}", js(f))
+        for f in sorted((ROOT / d).glob("????-??-??.json")): out[:] = [x for x in out if f"'{kind}:{f.stem}'" not in x[:80] + x[-80:]]; doc(f"{kind}:{f.stem}", js(f))
     for path, f in dict(profile="athlete_profile", injuries="injuries", preferences="preferences", race_calendar="race_calendar", facilities="facilities", nutrition="nutrition").items(): doc(path, text(f + ".md"))
     if text("coaching_notes.md").strip(): out.append(row("log", at=NOW, kind="note", text=text("coaching_notes.md")[-20000:]))
     p = ROOT / "metrics/daily_load.csv"; done = set()

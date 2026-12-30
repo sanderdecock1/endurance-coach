@@ -20,7 +20,10 @@
 <div class="c-log" tabindex="0" aria-label="Messages"><div class="c-in" role="log"></div></div><form class="c-say" novalidate><label class="sr" for="chat-i">Message to ${NAME}</label><textarea id="chat-i" rows="1" maxlength="2000" placeholder="Message ${NAME}" enterkeyhint="send"></textarea><button type="submit" class="c-go" aria-label="Send">${ic('send')}</button><p class="c-err" role="alert"></p></form>`;
   // on a phone the coach is in the menu, in the middle; on a bigger screen a round button in the corner
   const bar = document.querySelector('nav.tabs'), place = () => { if (phone() !== (F.parentNode === bar)) phone() ? bar.insertBefore(F, bar.querySelectorAll('a')[2]) : body.append(F); }; body.append(F, W); place(); addEventListener('resize', place);
-  if (A.D.cloud) { W.remove(); F.dataset.mood = 'calm'; F.removeAttribute('aria-haspopup'); F.setAttribute('aria-label', `Talk to ${NAME} in Claude (opens Claude)`); F.onclick = () => window.open('https://claude.ai/new', '_blank', 'noopener'); return; }   // in the cloud the talk is in the Claude app
+  if (A.D.cloud) {   // in the cloud the talk is in the Claude app
+    W.remove(); const talk = () => window.open('https://claude.ai/new', '_blank', 'noopener'), tile = () => { const T = document.querySelector('.wco'); if (T && !T.firstChild) { T.innerHTML = `<span>${FACE}</span><div><b>${esc(NAME)}</b><em>Talk in Claude</em></div>`; T.dataset.mood = 'calm'; } };
+    F.dataset.mood = 'calm'; F.removeAttribute('aria-haspopup'); F.setAttribute('aria-label', `Talk to ${NAME} (opens Claude)`); F.addEventListener('click', talk); document.addEventListener('click', e => { if (e.target.closest('.wco,[data-coach]')) talk(); }); window.FX.onRoute.push(tile); tile(); setInterval(tile, 2000); return;
+  }
 
   let open = false, conv = null, since = '', timer = 0, online = true, failed = false, stale = false, happy = 0, stop = 0, held = [], drafts = 0; const M = new Map(), log = $('.c-log'), box = $('.c-in'), input = $('#chat-i'), form = $('form');
   const last = () => [...M.values()].at(-1), busy = () => [...M.values()].some(m => m.state === 'queued' || m.state === 'working' || ['queued', 'applying'].includes(m.pstate));
