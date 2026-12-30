@@ -1,0 +1,68 @@
+// Two things to play with: race an older version of yourself, and build your own race day.
+window.Play = (function () {
+  const A = window.App, L = window.Lab, { S, Z, M, B, D, SEASON, esc, clock, dm, hm } = A, $ = s => document.querySelector(s), keep = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
+  const runs = () => S.activities.filter(a => a.sport === 'run' && a.distance_m > 2500 && a.avg_hr).sort((a, b) => b.date.localeCompare(a.date) || String(b.start_local).localeCompare(String(a.start_local)));
+  const nm = r => `${dm(r.date)}, ${L.place(r.name)}, ${(r.distance_m / 1000).toFixed(1)} km`, sg = (v, f) => (v > 0 ? '+' : v < 0 ? '−' : '') + f(Math.abs(v));
+
+  // ---------- race your old self
+  const G = { a: null, b: null, hills: true, pos: 1, raf: 0 };
+  function verdict(d) {
+    const s = Math.round(Math.abs(d.dt)), t = s < 5 ? 'You finish side by side' : `You are ${clock(s)} ${d.dt < 0 ? 'faster' : 'slower'} over ${(d.D / 1000).toFixed(1)} km`, h = d.dh === null ? '' : Math.abs(d.dh) < 1.5 ? ', at the same heart rate' : `, with your heart ${Math.abs(d.dh).toFixed(0)} beats ${d.dh < 0 ? 'lower' : 'higher'}`;
+    const e = d.same === null ? '' : Math.abs(d.same) < 5 ? ' For the same effort you are about as fast as then.' : ` For the same effort you are about ${Math.round(Math.abs(d.same))} seconds per km ${d.same < 0 ? 'faster' : 'slower'} than then.`; return t + h + '.' + e;
+  }
+  const ghostHtml = id => {
+    const R = runs(); if (R.length < 2) return ''; if (id && R.some(r => r.id === id)) { if (G.a !== id) G.b = null; G.a = id; } if (!R.some(r => r.id === G.a)) { G.a = R[0].id; G.b = null; }
+    const old = R.filter(r => r.date < R.find(q => q.id === G.a).date); if (!old.length) { G.a = R[0].id; return ghostHtml(); } if (!old.some(r => r.id === G.b)) G.b = (L.twin(R, G.a) || old[0]).id;
+    return `<section class="b wide" id="ghost"><h2>Race your old self</h2><div class="who"><label><i class="me"></i>This run<select data-g-a>${R.slice(0, -1).map(r => `<option value="${r.id}"${r.id === G.a ? ' selected' : ''}>${esc(nm(r))}</option>`).join('')}</select></label><label><i class="gh"></i>Against<select data-g-b>${old.map(r => `<option value="${r.id}"${r.id === G.b ? ' selected' : ''}>${esc(nm(r))}</option>`).join('')}</select></label></div><div class="duel"><p class="s">Loading both runs…</p></div></section>`;
+  };
+  async function ghost() {
+    const el = $('#ghost'); if (!el) return; cancelAnimationFrame(G.raf); G.raf = 0; const R = runs(), a = R.find(r => r.id === G.a), b = R.find(r => r.id === G.b), box = el.querySelector('.duel');
+    el.querySelector('[data-g-a]').onchange = e => { G.a = +e.target.value; G.b = null; G.pos = 1; const t = document.createElement('div'); t.innerHTML = ghostHtml(); el.replaceWith(t.firstChild); ghost(); };
+    el.querySelector('[data-g-b]').onchange = e => { G.b = +e.target.value; G.pos = 1; ghost(); };
+    await Promise.all([a, b].map(r => S.laps[r.id] === undefined ? A.lapsFor(r.id) : 0)); if (!el.isConnected || G.a !== a.id || G.b !== b.id) return;
+    const d = L.duel(S.laps[a.id], S.laps[b.id], M.flatEq, G.hills); if (!d) { box.innerHTML = '<p class="s">One of these runs has no kilometre laps, so they can\'t race. Pick another one.</p>'; return; }
+    const lane = (T, r) => T.L.map(l => { const x = l.d0 / d.D * 100, w = Math.min(100 - x, l.d / d.D * 100); return w > .3 ? `<rect x="${x}%" y="0" width="calc(${w}% - 2px)" height="100%" fill="var(--z-${M.zoneOf(r, { hr: l.hr }, Z)})"/>` : ''; }).join('');
+    const end = Math.max(d.ta, d.tb), n = Math.max(d.A.L.length, d.B.L.length), p = l => l ? clock(l.t / l.d * 1000) : '–';
+    box.innerHTML = `<div class="gap" aria-live="off"><b></b><span></span></div>${[['me', d.A, a], ['gh', d.B, b]].map(([c, T, r]) => `<div class="lane ${c}"><div class="ln"><svg aria-hidden="true">${lane(T, r)}</svg><i class="veil"></i><i class="dot"></i></div><div class="lb2"><span>${dm(r.date)}</span><span class="hr"></span></div></div>`).join('')}<input class="rg" type="range" min="0" max="1000" aria-label="Moment in the race"><div class="acts2"><button class="btn sm" type="button">Race</button><label class="chk"><input type="checkbox"${G.hills ? ' checked' : ''}> Count the hills</label></div><p class="vd">${verdict(d)}</p><p class="key">The colour is your heart rate zone in that km. ${G.hills ? 'Climbing counts as extra distance.' : ''} Wind, heat and tired legs are not in here.</p>
+<details><summary>Km by km</summary><div class="scroll"><table><tr><th>Km</th><th class="num">${dm(a.date)}</th><th class="num">HR</th><th class="num">${dm(b.date)}</th><th class="num">HR</th></tr>${[...Array(n)].map((_, i) => { const x = d.A.L[i], y = d.B.L[i]; if ((x || y).real < 200 && (y || x).real < 200) return ''; return `<tr><td>${i + 1}</td><td class="num">${p(x)}</td><td class="num">${x?.hr ? Math.round(x.hr) : '–'}</td><td class="num">${p(y)}</td><td class="num">${y?.hr ? Math.round(y.hr) : '–'}</td></tr>`; }).join('')}</table></div></details>`;
+    const q = s => box.querySelector(s), bt = q('button'), rg = q('.rg'), dots = [...box.querySelectorAll('.lane')];
+    const show = () => { const t = G.pos * end, g = d.gapAt(t), done = G.pos >= 1; [[d.A, d.ta], [d.B, d.tb]].forEach(([T, m], i) => { const s = Math.min(t, m), x = Math.min(1, T.at(s).d / d.D) * 100, e = dots[i]; e.querySelector('.dot').style.left = x + '%'; e.querySelector('.veil').style.left = x + '%'; e.querySelector('.hr').textContent = done ? `${clock(m)}${[d.ha, d.hb][i] ? `, average ${Math.round([d.ha, d.hb][i])} bpm` : ''}` : `${T.at(s).hr ? Math.round(T.at(s).hr) + ' bpm' : ''}`; });
+      q('.gap b').textContent = done ? (Math.abs(d.dt) < 5 ? 'Even' : sg(-d.dt, clock)) : Math.abs(g) < 3 ? 'Even' : `${Math.round(Math.abs(g))} m`; q('.gap span').textContent = done ? (Math.abs(d.dt) < 5 ? 'at the finish' : d.dt < 0 ? 'ahead at the finish' : 'behind at the finish') : `${Math.abs(g) < 3 ? '' : g > 0 ? 'ahead, ' : 'behind, '}after ${clock(t)}`; rg.value = G.pos * 1000; rg.setAttribute('aria-valuetext', q('.gap').innerText); };
+    const stop = () => { cancelAnimationFrame(G.raf); G.raf = 0; bt.textContent = 'Race'; };
+    bt.onclick = () => { if (G.raf) return stop(); if (G.pos >= 1) G.pos = 0; bt.textContent = 'Pause'; let last = 0; const f = ts => { if (!box.isConnected) return stop(); G.pos = Math.min(1, G.pos + (last ? Math.min(60, ts - last) / 11000 : 0)); last = ts; show(); if (G.pos >= 1) return stop(); G.raf = requestAnimationFrame(f); }; G.raf = requestAnimationFrame(f); };
+    rg.oninput = () => { stop(); G.pos = rg.value / 1000; show(); }; q('.chk input').onchange = e => { G.hills = e.target.checked; ghost(); }; show();
+  }
+  // short version under a finished run
+  function after(el, a) {
+    const R = runs(), b = L.twin(R, a.id), dr = L.drift(S.laps[a.id], M.flatEq); let h = '';
+    if (dr) { const v = dr.pct, w = v < 5 ? ['ok', 'Steady'] : v < 10 ? ['watch', 'It crept up'] : ['watch', 'It climbed a lot']; h += `<h3 class="t">Did you hold it?</h3><p class="hold"><b class="st ${w[0]}">${w[1]}</b> ${Math.abs(dr.dhr) < 1.5 ? 'Your heart rate stayed the same' : `Your heart rate went ${dr.dhr > 0 ? 'up' : 'down'} from ${Math.round(dr.a.hr)} to ${Math.round(dr.b.hr)}`}, while your flat pace went from ${clock(dr.a.pace)} to ${clock(dr.b.pace)}. ${v >= 5 ? `You lost ${Math.round(v)}% speed per heartbeat. On easy runs you want that under 5%, and that is what carries you through the end of a long race.` : 'You kept your speed per heartbeat, which is what you need at the end of a long race.'}</p>`; }
+    if (b) h += `<p class="hold"><a class="btn sm ln" href="#load-pace.${a.id}">Race it against ${dm(b.date)}</a></p>`; el.innerHTML = h;
+  }
+
+  // ---------- build your own race. Needs a triathlon: swim_m, bike_km and run_km under `course` in plans/season_outline.json
+  const K = SEASON.course || {}, C = { kg: D.nutrition_plan?.bodyweight_kg || 75, climb: K.climb_m || 0, t1: K.t1_s ?? 420, t2: K.t2_s ?? 300, start: K.start || '07:00', swim_m: K.swim_m || 0, bike_km: K.bike_km || 0, run_km: K.run_km || 0 }, TRI = !!(C.swim_m && C.bike_km && C.run_km), FTP = Z.ftp || 200;
+  const HARD = C.bike_km >= 150 ? .67 : C.bike_km >= 80 ? .78 : C.bike_km >= 35 ? .85 : .92, SLOWER = C.run_km >= 40 ? 15 : C.run_km >= 20 ? -15 : -35; // how hard you ride (part of FTP) and run (s/km against easy) at this distance
+  const LIM = { swim: [80, 180], watts: [Math.round(FTP * .45), Math.round(FTP * 1.05)], run: [200, 480] };
+  const easyNow = () => { const r = B.runs(S.activities, M.flatEq, Z.easy[1]); return r.last || null; };
+  const first = () => ({ swim: 130, watts: Math.round(FTP * HARD / 5) * 5, run: Math.round((easyNow() || 360) / 5) * 5 + SLOWER });
+  let sim = null; const h_ = s => { const m = Math.round(s / 60); return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`; }, at = s => { const [h, m] = C.start.split(':').map(Number), t = Math.round(h * 60 + m + s / 60); return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+  function checks(o) {
+    const f = o.watts / FTP, swimTest = SEASON.checkpoints.find(c => c.sport === 'swim')?.date, e = easyNow(), x = e ? o.run - e : null, far = Math.max(0, ...runs().map(r => r.distance_m / 1000));
+    return { swim: ['info', swimTest ? 'Your swim test on ' + dm(swimTest) + ' shows what you can hold' : 'A swim test shows what you can hold'],
+      watts: [f <= HARD + .03 ? 'ok' : 'watch', `${Math.round(f * 100)}% of your FTP. ${f <= HARD + .03 ? 'Leaves legs for the run' : f <= HARD + .09 ? 'Brave for this distance' : 'Too hard, the run will hurt'}`],
+      run: x === null ? ['info', 'No runs to compare with yet'] : [x >= SLOWER - 10 ? 'ok' : 'watch', `${Math.abs(x) < 5 ? 'The same as' : `${Math.round(Math.abs(x))} s/km ${x > 0 ? 'slower' : 'faster'} than`} your easy pace now. ${x >= SLOWER - 10 ? '' : `Hard to hold for ${Math.round(C.run_km)} km. `}Longest run since ${dm(SEASON.start)}: ${far.toFixed(0)} km`] };
+  }
+  const goals = () => { const h = L.race(first(), C).total / 3600, st = h > 8 ? .5 : .25, m = Math.round(h / st) * st; return [-2, -1, 0, 1, 2].map(i => m + i * st).filter(v => v > 0); };
+  const simHtml = () => { if (!TRI) return ''; sim = sim || keep('race') || first(); return `<section class="b wide" id="sim"><h2>Build your race day</h2><div class="simtop"><div class="fin" aria-live="polite"><b></b><span></span></div><div class="legs" aria-hidden="true"></div></div><div class="sl3">${[['swim', 'Swim'], ['watts', 'Bike'], ['run', 'Run']].map(([k, n]) => `<div class="sl ${k}"><label for="s-${k}">${n}<b></b><span class="sp2"></span></label><input class="rg" id="s-${k}" data-s="${k}" type="range" min="${k === 'watts' ? LIM.watts[0] : -LIM[k][1]}" max="${k === 'watts' ? LIM.watts[1] : -LIM[k][0]}" step="1"><p></p></div>`).join('')}</div><h3 class="t">Or pick a finish time</h3><p class="s">The sliders move to what it takes.</p><div class="goals" role="group" aria-label="Finish time">${goals().map(g => `<button type="button" data-goal="${g * 3600}">${h_(g * 3600)}</button>`).join('')}<button type="button" data-goal="0">Reset</button></div><h3 class="t">Your day</h3><ol class="tl"></ol><p class="key fuel"></p></section>`; };
+  function simShow() {
+    const el = $('#sim'); if (!el) return; const r = L.race(sim, C), ck = checks(sim), q = s => el.querySelector(s); q('.fin b').textContent = h_(r.total); q('.fin span').textContent = `finish, give or take ${Math.round(r.total * .03 / 300) * 5} minutes`;
+    q('.legs').innerHTML = r.legs.map(l => `<i class="${l.k}" style="flex:${l.s}">${['swim', 'bike', 'run'].includes(l.k) ? h_(l.s) : ''}</i>`).join('');
+    const put = (k, v, s, t) => { const e = q('.sl.' + k); e.querySelector('b').textContent = v; e.querySelector('.sp2').textContent = s; const p = e.querySelector('p'); p.textContent = ck[k][1]; p.className = 'st ' + ck[k][0]; const i = e.querySelector('input'); i.value = k === 'watts' ? sim.watts : -sim[k]; i.setAttribute('aria-valuetext', `${v}, ${s}`); };
+    put('swim', `${clock(sim.swim)} /100 m`, h_(r.swim)); put('watts', `${sim.watts} W`, `${h_(r.ride)}, ${r.kmh.toFixed(1)} km/h`); put('run', `${clock(sim.run)} /km`, h_(r.run));
+    const b = r.legs[2], n = r.legs[4]; q('.tl').innerHTML = [['swim', 0, 'Start of the swim'], ['bike', r.legs[1].at, 'Out of the water'], ['bike', b.at + b.s / 2, 'Halfway on the bike'], ['run', r.legs[3].at, 'Off the bike'], ['run', n.at + n.s / 2, 'Halfway through the run'], ['end', r.total, 'Finish']].map(x => `<li class="${x[0]}"><b>${at(x[1])}</b><i></i><span>${x[2]}</span></li>`).join('');
+    q('.fuel').textContent = `Eating 80 g of carbs an hour on the bike and 60 g on the run comes to about ${r.carbs} g. Clock times assume a ${C.start} start, so check it in the athlete guide. The estimate uses about ${C.climb.toLocaleString('en-GB')} m of climbing, your weight of ${C.kg} kg and no wind.`;
+    el.querySelectorAll('[data-goal]').forEach(g => g.setAttribute('aria-pressed', +g.dataset.goal > 0 && Math.abs(+g.dataset.goal - r.total) < 90));
+  }
+  function simGo() { const el = $('#sim'); if (!el) return; el.oninput = e => { const k = e.target.dataset.s; if (!k) return; sim = { ...sim, [k]: Math.abs(+e.target.value) }; keep('race', sim); simShow(); }; el.onclick = e => { const g = e.target.closest('[data-goal]'); if (!g) return; sim = +g.dataset.goal ? L.solve(+g.dataset.goal, first(), C, LIM) : first(); keep('race', sim); simShow(); }; simShow(); }
+  return { ghostHtml, ghost, after, simHtml, simGo, first, C, LIM };
+})();

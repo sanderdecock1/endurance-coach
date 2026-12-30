@@ -1,0 +1,65 @@
+# Endurance Coach
+
+A personal coach for swimming, cycling, running and triathlon, built on [Claude Code](https://code.claude.com/docs) and your Garmin watch. It makes your plan, sends the workouts to your watch, looks at how your training and your body are doing, and adjusts the plan every week. Your own dashboard shows it all.
+
+![The dashboard on the day of a workout](docs/today.png)
+
+*All pictures show an invented athlete.*
+
+## The coach
+- **Works towards your race.** It plans the season back from your goal, around your hours, your history and your injuries.
+- **Knows what you really did.** It reads your activities, sleep, HRV and resting heart rate from Garmin.
+- **Puts workouts on your watch.** With heart rate, watts or pace for every step. Bike workouts can go to Zwift too.
+- **Plans every Sunday.** You fill in a short check-in. It plans the next week and says what it changed and why.
+- **Reports every Monday.** What went well, what didn't, and what matters this week.
+- **Careful by design.** Fixed limits on hours, load and pain guard every automatic change, and it leaves everything on Garmin alone that it didn't make itself.
+- **Looks after your food.** Calories, carbs and protein for each day, and what to eat during long sessions.
+
+## Chat with your coach
+Rain? Tired legs? Only 40 minutes? Ask. The coach suggests another workout, and your plan and your watch change only after you tap **Use this**.
+
+![A chat in which the coach swaps a run for an indoor ride](docs/chat.png)
+
+## The dashboard
+For phone, tablet and computer. New activities appear within about 5 minutes, and by default only you can open it, with a PIN.
+
+| | |
+|---|---|
+| ![A workout, step by step](docs/workout.png) | ![Progress towards race day](docs/progress.png) |
+| **Workouts** step by step, next to what you really did | **Progress**: the season, your longest sessions, fitness and body |
+| ![The race simulator](docs/race.png) | ![The season as a mountain road](docs/road.png) |
+| **Race day**: slide your paces and see your finish time | **The road**: your season as a mountain ridge |
+
+<p>
+<img src="docs/phone-week.png" width="32%" alt="The week on a phone">
+<img src="docs/phone-chat.png" width="32%" alt="The chat on a phone">
+<img src="docs/phone-body.png" width="32%" alt="Body signals on a phone">
+</p>
+
+Also inside: weather with the best hour for your run, swim sheets to print, a leaderboard for you and your friends, and a view of the Alps that follows the real light of the day.
+
+## Get started
+You need a computer, a Garmin watch or bike computer, and [Claude Code](https://code.claude.com/docs/en/setup) with a Claude subscription. The rest is free.
+
+Paste this one line in a terminal (PowerShell on Windows):
+
+```
+git clone https://github.com/w8jm89sjyp-code/endurance-coach; cd endurance-coach; claude "Follow SETUP.md and set everything up for me"
+```
+
+Claude installs everything and tells you what it needs from you, such as signing in to Garmin. You type passwords in a separate window, never in the chat. After that your coach starts, asks about your goals and makes your plan. The online dashboard, the Sunday planning and the chat are choices you make along the way.
+
+No `git` yet? Windows: `winget install Git.Git`. macOS: `xcode-select --install`.
+
+**Just looking?** With Python and Node.js you can see the dashboard with the invented athlete: `python demo/run.py`
+
+## Good to know
+- **Your data stays yours.** Your plan and notes are on your computer. With the online dashboard, a copy goes to your own free Cloudflare account. Claude reads your training data when it coaches you.
+- **Garmin has no official connection for private persons.** This uses an open-source tool that signs in like the Garmin app. It can stop working when Garmin changes something.
+- **Made and tested on Windows.** The coach is written for macOS and Linux too, but the automatic planning and the chat have not been tested there.
+- **A coach, not a doctor.** With pain, illness or doubt, see a professional.
+
+## More
+- [SETUP.md](SETUP.md): the full setup, written for Claude Code
+- [Creatine reminder](creatine-reminder/README.md): a small iPhone widget that reminds you until you took it
+- [NOTICE.md](NOTICE.md): the work of others in here, with thanks. The coaching skill started from the one by freezin-tm

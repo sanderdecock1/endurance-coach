@@ -1,0 +1,7 @@
+{
+ "_about": "The live plan, day by day. The format is in the skill: references/online-app.md.",
+ "block": "Getting started",
+ "ftp": null,
+ "thresholds": {"ftp": null, "lthr": null, "easy_hr": [null, null], "threshold_pace": null, "css": null},
+ "days": []
+}

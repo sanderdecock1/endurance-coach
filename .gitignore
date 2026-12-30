@@ -1,0 +1,11 @@
+demo/.data/
+__pycache__/
+*.pyc
+node_modules/
+.wrangler/
+wrangler.toml
+secrets/
+config.json
+!templates/config.json
+.DS_Store
+.claude/settings.local.json

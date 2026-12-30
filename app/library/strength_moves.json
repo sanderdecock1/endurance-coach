@@ -1,0 +1,40 @@
+{
+ "_about": "Which 3D exercise belongs to a strength step. build_dashboard.py splits a step name at '+' and looks up every part: first here (a rule counts when its text is in the name, the longest rule wins), then by name in the catalogue (web_next/public/moves.json, 680 exercises). A step may also carry its own \"moves\": [ids]. Use catalogue names when planning, then nothing has to be added here. The build prints every step without an exercise.",
+ "rules": {
+  "back squat": ["barbell-squat", "dumbbell-goblet-squat"],
+  "goblet squat": ["dumbbell-goblet-squat"],
+  "romanian deadlift": ["barbell-romanian-deadlift"],
+  "bulgarian split squat": ["dumbbell-bulgarian-split-squat"],
+  "standing calf raise": ["standing-calf-raise-machine", "dumbbell-single-leg-calf-raise"],
+  "seated (bent-knee) calf raise": ["machine-seated-calf-raise"],
+  "seated calf raise": ["machine-seated-calf-raise"],
+  "pallof press": ["cable-pallof-press"],
+  "band external rotation": ["band-external-rotation"],
+  "y-t-w": ["prone-y-t-raises"],
+  "trap-bar deadlift": ["trap-bar-deadlift"],
+  "step-ups": ["dumbbell-step-up-high"],
+  "nordic hamstring (assisted)": ["eccentric-nordic-assisted"],
+  "face pulls": ["cable-rope-face-pulls"],
+  "side plank": ["elbow-side-plank"],
+  "bench press": ["barbell-bench-press"],
+  "overhead press": ["barbell-overhead-press"],
+  "bent-over row": ["barbell-bent-over-row"],
+  "hip thrust": ["barbell-hip-thrust"],
+  "pull-ups": ["pull-ups"],
+  "push-ups": ["push-up"],
+  "plank": ["front-plank-on-elbows"],
+  "deadlift": ["barbell-deadlift"],
+  "lunges": ["forward-lunge"],
+  "dumbbell row": ["dumbbell-single-arm-row"],
+  "biceps curl": ["dumbbell-curl"],
+  "triceps extension": ["cable-rope-overhead-tricep-extension"],
+  "dips": ["parallel-bar-dips"],
+  "leg curl": ["lying-leg-curl"],
+  "monster walk": ["banded-monster-walk"],
+  "farmer": ["dumbbell-farmer-carry"],
+  "lateral raise": ["dumbbell-lateral-raise"]
+ },
+ "notes": {
+  "y-t-w": "The 3D shows the Y and the T. For the W: bend your elbows beside your body and pull your shoulder blades back and down."
+ }
+}

@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Training Coach</title>
+<meta name="claude:search" content="A personal endurance training dashboard. It shows each day's planned swim, bike, run and strength sessions step by step with targets, a week overview, daily nutrition targets and a fitness, fatigue and form chart. Swim sessions can be laid out as printable A4 sheets. Similar to a training-plan calendar or coaching app.">
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f6f6f4; --surface: #ffffff; --surface-2: #f0f0ed; --text: #191919; --muted: #6b6b6b;
+    --line: #e6e6e2; --border: rgba(11,11,11,0.09); --accent: #257de0;
+    --swim: #0f9bb5; --bike: #e8762c; --run: #2f6fdc; --strength: #6b5fc7; --other: #888;
+    --z-rec: #c9c9c4; --z-z1: #9cc7f2; --z-z2: #3d8fe0; --z-z3: #22b07d; --z-ss: #e9b113; --z-z4: #ef7a23;
+    --z-z5: #dc3c3d; --z-test: #b03fc2; --z-drill: #26a69a; --z-strength: #6b5fc7;
+    --good: #0aac23; --warning: #e0a100; --critical: #dc3c3d;
+    --nav-h: 62px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme=light]) {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface: #171717; --surface-2: #202020; --text: #efefef; --muted: #9a9a9a;
+      --line: #2a2a2a; --border: rgba(255,255,255,0.09); --accent: #4a9af0;
+      --swim: #22b5cf; --bike: #f08a45; --run: #4f8cf0; --strength: #8a7fe0; --z-rec: #4a4a4a; --z-z1: #3f6f9c;
+    }
+  }
+  :root[data-theme=dark] {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface: #171717; --surface-2: #202020; --text: #efefef; --muted: #9a9a9a;
+      --line: #2a2a2a; --border: rgba(255,255,255,0.09); --accent: #4a9af0;
+      --swim: #22b5cf; --bike: #f08a45; --run: #4f8cf0; --strength: #8a7fe0; --z-rec: #4a4a4a; --z-z1: #3f6f9c;
+  }
+  :root[data-theme=light] { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font-size: 15px; line-height: 1.4; }
+  button { font: inherit; color: inherit; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 14px calc(var(--nav-h) + 28px + env(safe-area-inset-bottom)); }
+  header.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--page) 88%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  header.top .in { max-width: 760px; margin: 0 auto; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  header.top h1 { font-size: 17px; margin: 0; }
+  header.top .race { font-size: 13px; color: var(--muted); text-align: right; }
+  header.top .race b { color: var(--text); font-size: 15px; }
+  nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--surface); border-top: 1px solid var(--line);
+    display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); }
+  nav.tabs .in { display: flex; width: 100%; max-width: 760px; }
+  nav.tabs a { flex: 1; text-align: center; padding: 9px 0 8px; text-decoration: none; color: var(--muted); font-size: 12px; font-weight: 600; }
+  nav.tabs a .ic { display: block; font-size: 19px; line-height: 1.2; }
+  nav.tabs a.on { color: var(--accent); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-top: 12px; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .between { justify-content: space-between; }
+  .datebar { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; gap: 8px; }
+  .datebar .title { text-align: center; flex: 1; }
+  .datebar .title b { font-size: 18px; display: block; }
+  .nbtn { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; min-width: 42px; height: 42px; font-size: 20px; cursor: pointer; }
+  .nbtn:disabled { opacity: .3; cursor: default; }
+  .pill { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); letter-spacing: .02em; }
+  .nut { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+  .nut .v { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .nut .l { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .fuel { margin-top: 10px; font-size: 13px; padding: 8px 10px; background: var(--surface-2); border-radius: 10px; }
+  .sess { border-left: 5px solid var(--other); }
+  .sess.swim { border-left-color: var(--swim); } .sess.bike { border-left-color: var(--bike); }
+  .sess.run { border-left-color: var(--run); } .sess.strength { border-left-color: var(--strength); }
+  .sess .sport { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+  .sess.swim .sport { color: var(--swim); } .sess.bike .sport { color: var(--bike); } .sess.run .sport { color: var(--run); } .sess.strength .sport { color: var(--strength); }
+  .sess h3 { font-size: 17px; margin: 2px 0 6px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+  .facts b { color: var(--text); }
+  .purpose { margin: 8px 0 0; font-size: 14px; }
+  .steps { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .step { display: grid; grid-template-columns: 6px 1fr auto; gap: 10px; align-items: stretch; background: var(--surface-2); border-radius: 10px; padding: 8px 10px 8px 0; overflow: hidden; }
+  .step .bar { border-radius: 0 4px 4px 0; }
+  .step .nm { font-weight: 600; font-size: 14px; }
+  .step .tg { font-size: 13px; }
+  .step .nt { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .step .du { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 14px; text-align: right; }
+  .rep { border: 1.5px dashed var(--line); border-radius: 12px; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+  .rep .rh { font-size: 12px; font-weight: 700; color: var(--muted); padding: 0 4px; }
+  .notes { margin-top: 10px; font-size: 13px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); }
+  .status { font-size: 12px; font-weight: 700; }
+  .status.done { color: var(--good); } .status.missed { color: var(--critical); } .status.modified { color: var(--warning); }
+  .rest { text-align: center; padding: 26px 10px; color: var(--muted); }
+  .rest .big { font-size: 34px; }
+  .wsum { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; }
+  .wsum span b { font-variant-numeric: tabular-nums; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 5px; vertical-align: 1px; flex: none; }
+  .wday { display: grid; grid-template-columns: 50px 1fr auto; gap: 10px; align-items: start; padding: 11px 4px; border-bottom: 1px solid var(--line); cursor: pointer; text-decoration: none; color: inherit; }
+  .wday:last-child { border-bottom: 0; }
+  .wday.today { background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 10px; }
+  .wday .d b { display: block; font-size: 15px; } .wday .d span { font-size: 12px; color: var(--muted); }
+  .chip { display: flex; align-items: baseline; gap: 6px; font-size: 14px; margin-bottom: 3px; }
+  .chip .m { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .wday .k { text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .wday .k b { color: var(--text); font-size: 14px; display: block; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  .tile { background: var(--surface-2); border-radius: 10px; padding: 10px; }
+  .tile .l { font-size: 12px; color: var(--muted); } .tile .v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; } .tile .s { font-size: 12px; color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  ul.dec { margin: 0; padding-left: 18px; font-size: 14px; } ul.dec li { margin-bottom: 10px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .legend i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 5px; }
+  #pmc { position: relative; touch-action: pan-y; }
+  #tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.15); display: none; white-space: nowrap; }
+  .zl { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .zl i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+  details summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .empty { padding: 30px 10px; text-align: center; color: var(--muted); }
+  .hlink { text-decoration: none; font-size: 18px; margin-left: 6px; vertical-align: -2px; }
+  .dinfo { margin-top: 4px; }
+  .dinfo summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--accent); margin: 0; }
+  .dinfo summary::-webkit-details-marker { display: none; }
+  .dinfo summary .i { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 11px; font-weight: 800; font-style: normal; }
+  .dinfo[open] summary .i { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+  .dbox { margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; }
+  .dbox + .dbox { margin-top: 6px; } .dbox b { display: block; margin-bottom: 2px; } .dbox .f, .dbox .tp { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  /* ---------- print sheets: A4 portrait, folded along the long side = two 105 × 297 mm strips ---------- */
+  .ptools { margin: 14px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pbtn { border: 0; background: var(--accent); color: #fff; border-radius: 999px; padding: 8px 16px; font-weight: 600; cursor: pointer; }
+  .sheets { display: flex; flex-direction: column; gap: 14px; align-items: center; }
+  .sheet { width: 210mm; height: 297mm; background: #fff; color: #000; display: grid; grid-template-rows: 148.5mm 148.5mm;
+    box-shadow: 0 2px 14px rgba(0,0,0,.18); overflow: hidden; font-family: Arial, Helvetica, sans-serif; }
+  /* each half = A5 landscape (210 × 148.5 mm); fold on the horizontal dashed line */
+  .scol { padding: 7mm 9mm 6mm; overflow: hidden; display: flex; flex-direction: column; }
+  .scol + .scol { border-top: 0.4mm dashed #999; }
+  .scol .sh { display: flex; justify-content: space-between; align-items: flex-end; gap: 4mm; border-bottom: 0.5mm solid #000; padding-bottom: 1.5mm; }
+  .scol .sd { font-size: 9.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #444; }
+  .scol .st { font-size: 17pt; font-weight: 800; line-height: 1.1; margin-top: .5mm; }
+  .scol .sf { font-size: 9.5pt; color: #222; text-align: right; line-height: 1.35; white-space: nowrap; }
+  .scol .sf b { font-size: 15pt; display: block; }
+  .scol .sb { display: grid; grid-template-columns: 1fr 62mm; gap: 6mm; flex: 1; min-height: 0; margin-top: 1.5mm; }
+  .scol .sp { font-size: 9.5pt; margin: 0 0 1mm; font-style: italic; }
+  .scol table { width: 100%; border-collapse: collapse; font-size: 12pt; }
+  .scol td { border-bottom: 0.25mm solid #bbb; padding: 1.5mm 1mm; vertical-align: top; }
+  .scol td.q { font-weight: 800; white-space: nowrap; width: 1%; padding-left: 0; font-size: 13.5pt; }
+  .scol td.q i { display: inline-block; width: 1.4mm; height: 4.5mm; vertical-align: -0.8mm; margin-right: 1.6mm; border-radius: 0.5mm; }
+  .scol td .w { font-weight: 700; } .scol td .t { font-size: 10.5pt; } .scol td .n { font-size: 8.8pt; color: #444; }
+  .scol td.r { text-align: right; font-size: 10pt; font-weight: 700; color: #222; width: 16mm; }
+  .scol .side { display: flex; flex-direction: column; gap: 2.5mm; min-height: 0; }
+  .scol .sn { font-size: 9.5pt; border: 0.3mm solid #999; border-radius: 1.5mm; padding: 1.8mm 2mm; }
+  .scol .gl { font-size: 8.3pt; line-height: 1.28; }
+  .scol .gl > b { font-size: 9.5pt; display: block; border-bottom: 0.3mm solid #000; padding-bottom: .8mm; }
+  .scol .gl div { margin-top: 1.2mm; } .scol .gl div b { font-size: 8.8pt; }
+  .scol .sfoot { margin-top: auto; font-size: 7.5pt; color: #666; }
+  .scol.blank { background: repeating-linear-gradient(45deg, #fafafa, #fafafa 3mm, #f2f2f2 3mm, #f2f2f2 6mm); }
+  @page { size: A4 portrait; margin: 0; }
+  @media print {
+    body.printing { background: #fff; }
+    body.printing header.top, body.printing nav.tabs, body.printing .ptools { display: none !important; }
+    body.printing .wrap { max-width: none; padding: 0; margin: 0; }
+    body.printing .sheets { gap: 0; display: block; }
+    body.printing .sheet { box-shadow: none; page-break-after: always; break-after: page; }
+    .td-zone-print { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  @media (min-width: 900px) {
+    nav.tabs { top: 0; bottom: auto; background: transparent; border: 0; pointer-events: none; }
+    nav.tabs .in { justify-content: center; padding-top: 12px; }
+    nav.tabs a { pointer-events: auto; flex: 0 0 auto; padding: 4px 12px; }
+    nav.tabs a .ic { display: none; }
+    .wrap { padding-bottom: 40px; }
+  }
+</style>
+</head>
+<body>
+<header class="top"><div class="in"><h1 id="hname">Coach</h1><div class="race" id="hrace"></div></div></header>
+<div class="wrap" id="app"><div class="empty">Loading… If this stays empty, <code>data.js</code> has not been generated yet.</div></div>
+<nav class="tabs"><div class="in">
+  <a href="#day" data-t="day"><span class="ic">◉</span>Day</a>
+  <a href="#week" data-t="week"><span class="ic">▦</span>Week</a>
+  <a href="#load" data-t="load"><span class="ic">∿</span>Load</a>
+  <a href="#info" data-t="info"><span class="ic">≡</span>Info</a>
+</div></nav>
+
+<!-- data.js is written by the coaching skill; pmc.js by scripts/pmc.py -->
+<script src="data.js"></script>
+<script src="pmc.js"></script>
+<script>
+(function () {
+  const D = window.COACH_DATA || {}, P = window.COACH_PMC || null;
+  const app = document.getElementById('app');
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fmt = (v, d = 0) => (v === null || v === undefined || v === '') ? '–' : Number(v).toFixed(d);
+  const todayISO = new Date().toLocaleDateString('en-CA');
+  const dt = iso => new Date(iso + 'T12:00:00');
+  const addDays = (iso, n) => { const d = dt(iso); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+  const monday = iso => addDays(iso, -((dt(iso).getDay() + 6) % 7));
+  const long = iso => dt(iso).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const short = iso => dt(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const daysTo = iso => Math.round((dt(iso) - dt(todayISO)) / 864e5);
+  const hm = m => m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m}′`;
+  const SPORT = { swim: 'Swim', bike: 'Bike', run: 'Run', strength: 'Strength', brick: 'Brick', other: 'Other' };
+  const ZONES = { rec: 'Recovery', z1: 'Easy', z2: 'Endurance', z3: 'Tempo', ss: 'Sweet spot', z4: 'Threshold', z5: 'VO2 / fast', test: 'Test', drill: 'Drill / prehab', strength: 'Strength' };
+  const STATUS = { green: ['var(--good)', 'Green — train as planned'], amber: ['var(--warning)', 'Amber — keep it easy'], red: ['var(--critical)', 'Red — rest / recover'] };
+
+  const days = (D.days || D.week || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+  const byDate = Object.fromEntries(days.map(d => [d.date, d]));
+  const first = days[0]?.date, last = days[days.length - 1]?.date;
+  const defaultDay = () => byDate[todayISO] ? todayISO : (days.find(d => d.date >= todayISO)?.date || last || todayISO);
+
+  document.getElementById('hname').textContent = (D.athlete?.name ? D.athlete.name + ' · ' : '') + 'Coach';
+  if (D.goal) document.getElementById('hrace').innerHTML = `<b>${daysTo(D.goal.date)} days</b> to ${esc(D.goal.name.replace('Ironman', 'IM'))}`
+    + (D.links || []).map(l => ` <a class="hlink" href="${esc(l.href)}" title="${esc(l.label)}">${esc(l.icon || '↗')}</a>`).join('');
+
+  // ---------- render helpers ----------
+  const DR = D.drills || {};
+  const drillInfo = st => { const ids = (st.drills || []).filter(k => DR[k]); if (!ids.length) return '';
+    return `<details class="dinfo"><summary><i class="i">i</i>${ids.map(k => esc(DR[k].name)).join(', ')}</summary>${ids.map(k => `<div class="dbox"><b>${esc(DR[k].name)}</b>${esc(DR[k].how)}
+      ${DR[k].focus ? `<div class="f">🎯 ${esc(DR[k].focus)}</div>` : ''}${DR[k].tip ? `<div class="tp">💡 ${esc(DR[k].tip)}</div>` : ''}</div>`).join('')}</details>`; };
+  const drillIds = steps => [...new Set((steps || []).flatMap(st => st.repeat ? drillIds(st.steps) : (st.drills || [])))].filter(k => DR[k]);
+  const stepHTML = st => st.repeat
+    ? `<div class="rep"><div class="rh">${st.repeat}× repeat</div>${st.steps.map(stepHTML).join('')}</div>`
+    : `<div class="step"><div class="bar" style="background:var(--z-${esc(st.zone || 'z1')})" title="${esc(ZONES[st.zone] || '')}"></div>
+        <div><div class="nm">${esc(st.name)}</div>${st.target ? `<div class="tg">${esc(st.target)}</div>` : ''}${st.note ? `<div class="nt">${esc(st.note)}</div>` : ''}${drillInfo(st)}</div>
+        <div class="du">${esc(st.dur || '')}</div></div>`;
+  const sessionHTML = s => `<section class="card sess ${esc(s.sport)}">
+      <div class="row between"><span class="sport">${esc(SPORT[s.sport] || s.sport)}</span>
+        ${s.status && s.status !== 'planned' ? `<span class="status ${esc(s.status)}">${esc(s.status)}</span>` : ''}</div>
+      <h3>${esc(s.title)}</h3>
+      <div class="facts">${s.duration_min ? `<span>⏱ <b>${hm(s.duration_min)}</b></span>` : ''}${s.distance ? `<span>📏 <b>${esc(s.distance)}</b></span>` : ''}
+        ${s.load ? `<span>Load <b>${esc(s.load)}</b></span>` : ''}${s.time_hint ? `<span>🕒 ${esc(s.time_hint)}</span>` : ''}</div>
+      ${s.purpose ? `<p class="purpose">🎯 ${esc(s.purpose)}</p>` : ''}
+      ${s.steps?.length ? `<div class="steps">${s.steps.map(stepHTML).join('')}</div>` : ''}
+      ${s.notes ? `<div class="notes">💡 ${esc(s.notes)}</div>` : ''}
+      ${s.fueling ? `<div class="notes">🍌 Fuel: ${esc(s.fueling)}</div>` : ''}
+      ${s.sport === 'swim' ? `<div class="ptools" style="margin-bottom:0"><button class="pill" onclick="location.hash='#print-'+monday((location.hash.match(/\d{4}-\d\d-\d\d/)||[])[0]||defaultDay())">🖨 Print swim sheet (A4)</button></div>` : ''}
+    </section>`;
+  const nutHTML = n => !n ? '' : `<section class="card"><div class="row between" style="margin-bottom:8px"><h2 style="margin:0">Nutrition</h2><span class="badge">${esc(n.day_type || '')}</span></div>
+      <div class="nut"><div><div class="v">${fmt(n.kcal)}</div><div class="l">kcal</div></div>
+        <div><div class="v">${fmt(n.carbs_g)}g</div><div class="l">carbs · ${fmt(n.carb_g_per_kg, 1)}/kg</div></div>
+        <div><div class="v">${fmt(n.protein_g)}g</div><div class="l">protein</div></div><div><div class="v">${fmt(n.fat_g)}g</div><div class="l">fat</div></div></div>
+      ${n.in_session ? `<div class="fuel">🍌 During training — ${esc(n.in_session)}</div>` : ''}</section>`;
+
+  // ---------- views ----------
+  function viewDay(iso) {
+    iso = iso || defaultDay();
+    const d = byDate[iso];
+    const prev = days.filter(x => x.date < iso).pop()?.date, next = days.find(x => x.date > iso)?.date;
+    let h = `<div class="datebar"><button class="nbtn" ${prev ? `onclick="location.hash='#day-${prev}'"` : 'disabled'} aria-label="Previous day">‹</button>
+      <div class="title"><b>${esc(long(iso))}</b><span class="muted">${iso === todayISO ? 'Today' : daysTo(iso) > 0 ? `in ${daysTo(iso)} days` : `${-daysTo(iso)} days ago`}</span></div>
+      <button class="nbtn" ${next ? `onclick="location.hash='#day-${next}'"` : 'disabled'} aria-label="Next day">›</button></div>`;
+    h += `<div class="row" style="justify-content:center;gap:8px;margin-top:8px">
+      ${byDate[todayISO] && iso !== todayISO ? `<button class="pill" onclick="location.hash='#day-${todayISO}'">Today</button>` : ''}
+      <button class="pill" onclick="location.hash='#week-${monday(iso)}'">Week view</button></div>`;
+    if (iso === todayISO && D.readiness?.date === todayISO) {
+      const st = STATUS[D.readiness.status];
+      h += `<section class="card"><div class="row"><span class="dot" style="background:${st?.[0] || 'var(--muted)'}"></span><b>${esc(st?.[1] || 'Readiness')}</b></div>
+        ${D.readiness.note ? `<div class="muted" style="margin-top:4px">${esc(D.readiness.note)}</div>` : ''}</section>`;
+    }
+    if (!d) h += `<div class="card empty">Nothing planned for this day yet.</div>`;
+    else {
+      h += d.sessions?.length ? d.sessions.map(sessionHTML).join('') : `<section class="card rest"><div class="big">🛌</div><b>Rest day</b><div class="muted">Sleep, eat well, light mobility.</div></section>`;
+      h += nutHTML(d.nutrition);
+    }
+    return h;
+  }
+  function viewWeek(mon) {
+    mon = mon || monday(defaultDay());
+    const wk = [...Array(7)].map((_, i) => addDays(mon, i));
+    const hasPrev = first && addDays(mon, -1) >= first, hasNext = last && addDays(mon, 7) <= last;
+    const tot = {}; let load = 0, mins = 0;
+    wk.forEach(x => (byDate[x]?.sessions || []).forEach(s => { tot[s.sport] = (tot[s.sport] || 0) + (s.duration_min || 0); load += s.load || 0; mins += s.duration_min || 0; }));
+    let h = `<div class="datebar"><button class="nbtn" ${hasPrev ? `onclick="location.hash='#week-${addDays(mon, -7)}'"` : 'disabled'} aria-label="Previous week">‹</button>
+      <div class="title"><b>${esc(short(mon))} – ${esc(short(wk[6]))}</b><span class="muted">${esc(D.block?.name || 'Week')}</span></div>
+      <button class="nbtn" ${hasNext ? `onclick="location.hash='#week-${addDays(mon, 7)}'"` : 'disabled'} aria-label="Next week">›</button></div>`;
+    h += `<section class="card"><div class="wsum"><span>Total <b>${hm(mins)}</b></span><span>Load <b>${load}</b></span>
+      ${['swim', 'bike', 'run', 'strength'].filter(k => tot[k]).map(k => `<span><span class="dot" style="background:var(--${k})"></span>${SPORT[k]} <b>${hm(tot[k])}</b></span>`).join('')}</div></section>`;
+    h += `<section class="card" style="padding:6px 10px">` + wk.map(x => {
+      const d = byDate[x], n = d?.nutrition;
+      const chips = d?.sessions?.length ? d.sessions.map(s => `<div class="chip"><span class="dot" style="background:var(--${esc(s.sport)})"></span><span>${esc(s.title)}</span><span class="m">${s.duration_min ? hm(s.duration_min) : ''}</span>
+          ${s.status && s.status !== 'planned' ? `<span class="status ${esc(s.status)}">${esc(s.status)}</span>` : ''}</div>`).join('')
+        : `<div class="muted">${d ? 'Rest' : '—'}</div>`;
+      return `<a class="wday ${x === todayISO ? 'today' : ''}" href="#day-${x}"><div class="d"><b>${esc(dt(x).toLocaleDateString(undefined, { weekday: 'short' }))}</b><span>${dt(x).getDate()} ${esc(dt(x).toLocaleDateString(undefined, { month: 'short' }))}</span></div>
+        <div>${chips}</div><div class="k">${n ? `<b>${fmt(n.kcal)}</b>kcal · ${fmt(n.carbs_g)}g C` : ''}</div></a>`;
+    }).join('') + `</section>`;
+    if (wk.some(x => (byDate[x]?.sessions || []).some(s => s.sport === 'swim')))
+      h += `<div class="ptools"><button class="pill" onclick="location.hash='#print-${mon}'">🖨 Print this week's swims (A4)</button></div>`;
+    if (D.block?.note) h += `<p class="muted" style="margin-top:10px">${esc(D.block.note)}</p>`;
+    return h;
+  }
+  function viewLoad() {
+    const s = P?.summary;
+    let h = `<section class="card"><h2>Training load</h2>`;
+    h += s ? `<div class="tiles">
+      <div class="tile"><div class="l">Fitness (CTL)</div><div class="v">${fmt(s.ctl)}</div><div class="s">ramp ${s.ramp_7d >= 0 ? '+' : ''}${fmt(s.ramp_7d, 1)}/wk</div></div>
+      <div class="tile"><div class="l">Fatigue (ATL)</div><div class="v">${fmt(s.atl)}</div><div class="s">7-day load ${fmt(s.load_7d)}</div></div>
+      <div class="tile"><div class="l">Form (TSB)</div><div class="v">${s.tsb > 0 ? '+' : ''}${fmt(s.tsb)}</div><div class="s">ACWR ${fmt(s.acwr, 2)}</div></div>
+      ${s.projection_end ? `<div class="tile"><div class="l">Projected ${esc(short(s.projection_end.date))}</div><div class="v">${fmt(s.projection_end.ctl)}</div><div class="s">CTL · TSB ${fmt(s.projection_end.tsb)}</div></div>` : ''}
+    </div>` : `<div class="empty">No load data yet.</div>`;
+    h += `</section><section class="card"><h2>Fitness, fatigue & form</h2>
+      <div class="legend"><span><i style="background:var(--z-z2)"></i>Fitness</span><span><i style="background:var(--bike)"></i>Fatigue</span><span><i style="background:var(--z-z3)"></i>Form</span><span><i style="border-top:2px dashed var(--muted);height:0"></i>Planned</span></div>
+      <div id="pmc"></div><div id="tip"></div><details><summary>Show as table</summary><div id="pmc-table"></div></details></section>`;
+    return h;
+  }
+  function viewInfo() {
+    let h = (D.links || []).length ? `<section class="card"><h2>More</h2>${D.links.map(l => `<a class="pill" style="display:inline-block;text-decoration:none;margin:0 6px 6px 0" href="${esc(l.href)}">${esc((l.icon ? l.icon + ' ' : '') + l.label)}</a>`).join('')}</section>` : '';
+    const r = D.readiness;
+    if (r) { const st = STATUS[r.status]; h += `<section class="card"><h2>Readiness <span class="muted">(${esc(r.date || '')})</span></h2>
+      <div class="row"><span class="dot" style="background:${st?.[0] || 'var(--muted)'}"></span><b>${esc(st?.[1] || '–')}</b></div>
+      <div class="tiles" style="margin-top:10px"><div class="tile"><div class="l">HRV 7-day</div><div class="v">${fmt(r.hrv?.weekly_avg)}</div><div class="s">normal ${fmt(r.hrv?.baseline_low)}–${fmt(r.hrv?.baseline_high)}</div></div>
+      <div class="tile"><div class="l">Resting HR</div><div class="v">${fmt(r.rhr)}</div></div><div class="tile"><div class="l">Sleep</div><div class="v">${fmt(r.sleep_hours, 1)}</div><div class="s">hours</div></div></div>
+      ${r.note ? `<p class="muted">${esc(r.note)}</p>` : ''}</section>`; }
+    if (D.zones) h += `<section class="card"><h2>Your zones</h2>${Object.entries(D.zones).map(([k, v]) => `<div style="margin-bottom:6px"><span class="dot" style="background:var(--${k})"></span><b>${esc(SPORT[k] || k)}</b> <span class="muted">${esc(v)}</span></div>`).join('')}
+      <div class="zl">${Object.entries(ZONES).map(([k, v]) => `<span><i style="background:var(--z-${k})"></i>${v}</span>`).join('')}</div></section>`;
+    h += `<section class="card"><h2>Races</h2>${D.races?.length ? `<table><tbody>${D.races.map(x => `<tr><td><b>${esc(x.priority)}</b></td><td>${esc(x.name)}</td><td class="num">${esc(short(x.date))}</td><td class="num">${daysTo(x.date) >= 0 ? daysTo(x.date) + ' d' : 'done'}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No races yet.</div>'}</section>`;
+    h += `<section class="card"><h2>Coaching decisions</h2>${D.decisions?.length ? `<ul class="dec">${D.decisions.slice(0, 8).map(x => `<li><b>${esc(x.decision)}</b><div class="muted">${esc(x.date)}${x.trigger ? ' · why: ' + esc(x.trigger) : ''}</div>${x.expected ? `<div class="muted">expect: ${esc(x.expected)}</div>` : ''}</li>`).join('')}</ul>` : '<div class="empty">None yet.</div>'}</section>`;
+    if (D.nutrition_plan) h += `<p class="muted">Nutrition goal: ${esc(D.nutrition_plan.goal || '')}${D.nutrition_plan.bodyweight_kg ? ' · based on ' + esc(D.nutrition_plan.bodyweight_kg) + ' kg' : ''}</p>`;
+    h += `<p class="muted">Updated ${esc(D.updated || '–')}</p>`;
+    return h;
+  }
+
+  // ---------- printable swim sheets ----------
+  function swimRows(steps) {
+    return (steps || []).map(st => {
+      if (!st.repeat) return { q: st.dur, w: st.name, t: st.target, n: st.note, r: '', z: st.zone };
+      const work = st.steps.filter(x => x.zone !== 'rec'), rest = st.steps.find(x => x.zone === 'rec');
+      const one = work.length === 1 ? work[0] : null;
+      return {
+        q: `${st.repeat}×${one ? ' ' + one.dur : ''}`,
+        w: one ? one.name : work.map(x => `${x.dur} ${x.name}`).join(' + '),
+        t: one ? one.target : work.map(x => x.target).filter(Boolean).join(' / '),
+        n: one ? one.note : '', r: rest ? `${rest.dur} rest` : '', z: (one || work[0])?.zone,
+      };
+    });
+  }
+  function swimCol(day, s) {
+    if (!s) return `<div class="scol blank"></div>`;
+    const ids = drillIds(s.steps);
+    return `<div class="scol">
+      <div class="sh"><div><div class="sd">${esc(long(day))}</div>
+        <div class="st">${esc((t => t.charAt(0).toUpperCase() + t.slice(1))(s.title.replace(/^Swim — /, '')))}</div></div>
+        <div class="sf"><b>${esc(s.distance || '')}</b>${s.duration_min ? `~${hm(s.duration_min)} · ` : ''}${esc(s.time_hint || '')}</div></div>
+      <div class="sb"><div>
+        ${s.purpose ? `<div class="sp">${esc(s.purpose)}</div>` : ''}
+        <table>${swimRows(s.steps).map(r => `<tr><td class="q"><i style="background:var(--z-${esc(r.z || 'z1')})"></i>${esc(r.q || '')}</td>
+          <td><div class="w">${esc(r.w || '')}</div>${r.t ? `<div class="t">${esc(r.t)}</div>` : ''}${r.n ? `<div class="n">${esc(r.n)}</div>` : ''}</td>
+          <td class="r">${esc(r.r)}</td></tr>`).join('')}</table></div>
+        <div class="side">
+          ${s.notes ? `<div class="sn">${esc(s.notes)}</div>` : ''}
+          ${ids.length ? `<div class="gl"><b>Drills</b>${ids.map(k => `<div><b>${esc(DR[k].name)}:</b> ${esc(DR[k].how)}</div>`).join('')}</div>` : ''}
+          <div class="sfoot">${esc(D.zones?.swim || '')}${D.athlete?.name ? ' · ' + esc(D.athlete.name) : ''}</div>
+        </div></div></div>`;
+  }
+  function viewPrint(arg) {
+    const range = arg === 'all' ? days : days.filter(d => d.date >= arg && d.date < addDays(arg, 7));
+    const swims = range.flatMap(d => (d.sessions || []).filter(s => s.sport === 'swim').map(s => [d.date, s]));
+    const pages = [];
+    for (let i = 0; i < swims.length; i += 2) pages.push(swims.slice(i, i + 2));
+    const label = arg === 'all' ? (D.block?.name || 'Whole block') : `${short(arg)} – ${short(addDays(arg, 6))}`;
+    let h = `<div class="ptools">${window.self === window.top ? `<button class="pbtn" onclick="window.print()">🖨 Print / Save as PDF</button>` : `<span class="badge">Printing isn't available in the online version — use the PDF on your PC, or open the local dashboard</span>`}
+      <button class="pill" onclick="history.back()">‹ Back</button>
+      ${arg !== 'all' ? `<button class="pill" onclick="location.hash='#print-all'">Whole block</button>` : ''}
+      <span class="muted">${esc(label)} · ${swims.length} swim${swims.length === 1 ? '' : 's'} · A4, 2 swims per sheet (top + bottom) — fold on the horizontal dashed line. Print at 100% / “actual size”, margins none.</span></div>`;
+    h += pages.length ? `<div class="sheets">${pages.map(p => `<div class="sheet">${swimCol(...p[0])}${p[1] ? swimCol(...p[1]) : swimCol()}</div>`).join('')}</div>`
+      : `<div class="card empty">No swims in this range.</div>`;
+    return h;
+  }
+
+  // ---------- PMC chart ----------
+  function drawPMC() {
+    const host = document.getElementById('pmc'); if (!host) return;
+    const series = P?.series || [];
+    if (!series.length) { host.innerHTML = '<div class="empty">No load history yet.</div>'; return; }
+    const W = Math.max(host.clientWidth, 280), H = 240, m = { t: 10, r: 10, b: 26, l: 34 };
+    const keys = [['ctl', 'var(--z-z2)', 'Fitness'], ['atl', 'var(--bike)', 'Fatigue'], ['tsb', 'var(--z-z3)', 'Form']];
+    const vals = series.flatMap(d => [d.ctl, d.atl, d.tsb]);
+    let lo = Math.min(0, ...vals), hi = Math.max(...vals);
+    const step = Math.max(10, Math.ceil((hi - lo) / 5 / 10) * 10); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+    const x = i => m.l + (i / Math.max(1, series.length - 1)) * (W - m.l - m.r);
+    const y = v => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+    let svg = `<svg width="${W}" height="${H}" role="img" aria-label="Fitness, fatigue and form" style="display:block">`;
+    for (let v = lo; v <= hi; v += step) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l - 5}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${v}</text>`;
+    const ticks = Math.min(W < 500 ? 4 : 6, series.length);
+    for (let k = 0; k < ticks; k++) { const i = Math.round(k * (series.length - 1) / Math.max(1, ticks - 1));
+      svg += `<text x="${x(i)}" y="${H - 7}" text-anchor="${k === 0 ? 'start' : k === ticks - 1 ? 'end' : 'middle'}" font-size="10" fill="var(--muted)">${esc(dt(series[i].date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}</text>`; }
+    const fp = series.findIndex(d => d.planned), split = fp < 0 ? series.length : fp;
+    for (const [k, c] of keys) {
+      const path = (a, b) => series.slice(a, b).map((d, j) => `${j ? 'L' : 'M'}${x(a + j).toFixed(1)},${y(d[k]).toFixed(1)}`).join('');
+      svg += `<path d="${path(0, split)}" fill="none" stroke="${c}" stroke-width="2"/>`;
+      if (fp >= 0) svg += `<path d="${path(Math.max(0, split - 1), series.length)}" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="5 4"/>`;
+    }
+    const ti = series.findIndex(d => d.date === todayISO);
+    if (ti >= 0) svg += `<line x1="${x(ti)}" x2="${x(ti)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--muted)" stroke-dasharray="2 3"/>`;
+    svg += `<line id="xh" y1="${m.t}" y2="${H - m.b}" stroke="var(--muted)" style="display:none"/><g id="xd"></g><rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent" id="hit"/></svg>`;
+    host.innerHTML = svg;
+    const tip = document.getElementById('tip'), xh = host.querySelector('#xh'), xd = host.querySelector('#xd'), hit = host.querySelector('#hit');
+    const show = e => { const px = e.clientX - host.getBoundingClientRect().left;
+      const i = Math.max(0, Math.min(series.length - 1, Math.round((px - m.l) / (W - m.l - m.r) * (series.length - 1)))), d = series[i];
+      xh.setAttribute('x1', x(i)); xh.setAttribute('x2', x(i)); xh.style.display = '';
+      xd.innerHTML = keys.map(([k, c]) => `<circle cx="${x(i)}" cy="${y(d[k])}" r="4" fill="${c}" stroke="var(--surface)" stroke-width="2"/>`).join('');
+      tip.innerHTML = `<b>${esc(short(d.date))}</b>${d.planned ? ' <span class="muted">(planned)</span>' : ''}<br>` + keys.map(([k, c, n]) => `<span class="dot" style="background:${c}"></span>${n} <b>${fmt(d[k])}</b>`).join('<br>') + `<br><span class="muted">Day load ${fmt(d.load)}</span>`;
+      tip.style.display = 'block'; tip.style.left = (x(i) + 12 + tip.offsetWidth > W ? x(i) - tip.offsetWidth - 12 : x(i) + 12) + 'px'; tip.style.top = (m.t + 6) + 'px'; };
+    const hide = () => { tip.style.display = 'none'; xh.style.display = 'none'; xd.innerHTML = ''; };
+    hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show); hit.addEventListener('pointerleave', hide);
+    document.getElementById('pmc-table').innerHTML = `<table><thead><tr><th>Date</th><th class="num">Load</th><th class="num">CTL</th><th class="num">ATL</th><th class="num">TSB</th></tr></thead><tbody>${series.slice().reverse().slice(0, 60).map(d => `<tr><td>${esc(d.date)}${d.planned ? ' (plan)' : ''}</td><td class="num">${fmt(d.load)}</td><td class="num">${fmt(d.ctl)}</td><td class="num">${fmt(d.atl)}</td><td class="num">${fmt(d.tsb)}</td></tr>`).join('')}</tbody></table>`;
+  }
+
+  // ---------- router + swipe ----------
+  let cur = { view: 'day', arg: null };
+  function route() {
+    const m = (location.hash || '').match(/^#(day|week|load|info|print)(?:-(.+))?$/) || [, 'day'];
+    const view = m[1], arg = m[2];
+    cur = { view, arg };
+    document.querySelectorAll('nav.tabs a').forEach(a => a.classList.toggle('on', a.dataset.t === view));
+    document.body.classList.toggle('printing', view === 'print');
+    app.innerHTML = view === 'print' ? viewPrint(arg || monday(defaultDay())) : view === 'week' ? viewWeek(arg) : view === 'load' ? viewLoad() : view === 'info' ? viewInfo() : viewDay(arg);
+    if (view === 'load') drawPMC();
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', route);
+  window.addEventListener('resize', () => { if (cur.view === 'load') drawPMC(); });
+  let sx = null, sy = null;
+  app.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  app.addEventListener('touchend', e => {
+    if (sx === null || cur.view === 'load' || cur.view === 'print') return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+    if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+    const btns = app.querySelectorAll('.datebar .nbtn'); const b = btns[dx < 0 ? 1 : 0]; if (b && !b.disabled) b.click();
+  }, { passive: true });
+  window.monday = monday; window.defaultDay = defaultDay;
+  route();
+})();
+</script>
+</body>
+</html>

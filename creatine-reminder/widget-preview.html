@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Creatine widget preview</title>
+<meta name="claude:search" content="Interactive preview of a small iPhone Home Screen widget for a daily creatine reminder. Tap the widget to mark the day as taken, move the time of day, switch light and dark, see every state side by side, and copy the script. Blue page with a phone mock-up; a habit tracker widget demo.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Inter:wght@400..700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:dark;background:#1d43b8;color:#fff;font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding-inline:max(5vw,16px)}.in{max-width:1040px;margin:auto}
+#top{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:clamp(24px,6vw,88px);padding-top:36px;align-items:center}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-stretch:112%;font-weight:800;margin:0 0 12px;text-wrap:balance}
+h2{font-size:28px;line-height:1.1;font-stretch:112%;font-weight:800;margin:0 0 24px}
+p{margin:0 0 20px;max-width:60ch}
+#ctl{padding-bottom:36px}#phone{align-self:end;position:relative;height:540px;border:10px solid #0b0d14;border-bottom:0;border-radius:52px 52px 0 0;overflow:hidden;background:linear-gradient(170deg,#ffb59e,#f0668a 55%,#8a3fa8)}
+#phone.dark{background:linear-gradient(170deg,#4a2b63,#2b1c4d 55%,#120f2b)}
+#bar{display:flex;justify-content:space-between;align-items:center;padding:14px 28px 0;font:600 16px Inter,sans-serif}
+#bar i{width:92px;height:27px;border-radius:14px;background:#0b0d14}#bar b{width:26px;height:12px;border-radius:4px;background:#fff}
+#home{display:grid;grid-template-columns:158px 1fr 1fr;gap:18px 12px;padding:26px 14px;justify-items:center}
+#slot{grid-row:span 2;text-align:center;font:500 13px/1.6 Inter,sans-serif}
+#home span{width:58px;height:58px;border-radius:14px;background:#ffffff38;margin-top:6px}
+#more{display:grid;grid-template-columns:repeat(4,1fr);gap:22px 12px;padding:4px 14px;justify-items:center}
+#more span{width:58px;height:58px;border-radius:14px;background:#ffffff38}
+.w{width:158px;height:158px;border-radius:24px;overflow:hidden;display:flex;flex-direction:column;font-family:-apple-system,"SF Pro Text",Inter,sans-serif;line-height:1.2;text-align:left;color-scheme:light;padding:0;border:0;box-shadow:0 6px 18px #0003}
+.w.dark{color-scheme:dark}button.w{cursor:pointer;transition:transform .12s}button.w:active{transform:scale(.96)}
+.s{display:flex;flex-shrink:0}.s.v{flex-direction:column;align-items:flex-start}.w>.s{flex:1;align-self:stretch}.s.v>.s{align-self:stretch}
+.g{flex:1}.t{white-space:nowrap;max-width:100%;overflow:hidden;flex-shrink:0}.w svg{display:block;flex:none}
+fieldset{border:0;padding:0;margin:0 0 20px}label,legend{font-weight:600}
+input[type=range]{width:100%;height:44px;accent-color:#ffd84a;display:block}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.row button,.seg label{font:600 16px Archivo,sans-serif;min-height:44px;padding:10px 18px;border-radius:10px;border:2px solid #fff;background:none;color:#fff;cursor:pointer}
+.seg input{position:absolute;opacity:0}.seg label:has(:checked){background:#fff;color:#1d43b8}
+:focus-visible,.seg label:has(:focus-visible){outline:3px solid #ffd84a;outline-offset:3px}
+#times{list-style:none;padding:0;margin:6px 0 24px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#times li{font-size:20px;font-weight:700;line-height:1.2}#times small{display:block;font-size:14px;font-weight:400}
+#times .off b{text-decoration:line-through;opacity:.75}#times .on small{color:#ffd84a}
+#ask{position:absolute;inset:0;background:#0006;display:grid;place-items:center}#ask[hidden]{display:none}
+#ask div{width:270px;border-radius:16px;background:#f2f2f4;color:#111;text-align:center;font:14px/1.4 Inter,sans-serif;overflow:hidden}
+#ask strong{display:block;font-size:17px;padding:20px 16px 4px}#ask p{white-space:pre-line;margin:0;padding:0 16px 18px}
+#ask button{width:50%;min-height:46px;border:0;border-top:1px solid #c6c6ca;background:none;color:#0a60d8;font:500 17px Inter,sans-serif;cursor:pointer}
+#low{background:#122b80;padding-block:44px}
+#all{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:28px 16px}#all figure{margin:0}
+figcaption{margin-top:12px;font-size:15px;line-height:1.4;max-width:24ch}figcaption b{display:block;font-size:17px}
+#src{width:100%;background:#0b1c57;color:#fff;border:2px solid #fff6;border-radius:10px;padding:12px;font:16px/1.4 ui-monospace,Consolas,monospace;white-space:pre}#copy{background:#ffd84a!important;border-color:#ffd84a!important;color:#122b80!important}#said{margin:10px 0;min-height:1.5em}
+#note{margin:32px 0 0;font-size:15px;max-width:70ch}
+@media(max-width:640px){#top{grid-template-columns:minmax(0,1fr)}#phone{order:1;width:100%;max-width:360px;margin:auto;height:350px;border-bottom:10px solid #0b0d14;border-radius:52px 52px 0 0}#ctl{order:1;display:contents}#ctl header{order:0}#ctl section{order:2;padding-bottom:36px}}
+@media(prefers-reduced-motion:reduce){button.w{transition:none}}
+</style></head><body>
+<div class="band"><div class="in" id="top">
+<div id="phone"><div id="bar"><span id="clk"></span><i></i><b></b></div>
+<div id="home"><div id="slot"><div id="live"></div>Scriptable</div><span></span><span></span><span></span><span></span></div>
+<div id="more" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<div id="ask" hidden role="dialog" aria-labelledby="askt"><div><strong id="askt"></strong><p id="askm"></p><button id="no"></button><button id="yes"></button></div></div></div>
+<div id="ctl"><header><h1>Your creatine widget</h1><p>Tap the widget to mark today as taken. Tap it again when it's green to undo.</p></header>
+<section><label for="time">Time of day: <output id="tv" for="time"></output></label><input type="range" id="time" min="0" max="1425" step="15" value="675">
+<strong id="tl">Reminders this day</strong><ul id="times" aria-labelledby="tl"></ul>
+<fieldset class="seg"><legend>iPhone appearance</legend><div class="row" style="margin-top:8px"><label><input type="radio" name="look" id="lk1" value="" checked>Light</label><label><input type="radio" name="look" id="lk2" value="dark">Dark</label></div></fieldset>
+<div class="row"><button id="next">Next morning</button><button id="reset">Start over</button></div></section></div>
+</div></div>
+<div class="band" id="low"><div class="in"><h2>Every state it can show</h2><div id="all"></div>
+<h2 style="margin-top:44px">Put it on your iPhone</h2><p>Open this page on your phone, copy the script, then paste it into an empty script in Scriptable. Replace everything that was there before.</p><div class="row"><button id="copy">Copy script</button></div><p id="said" role="status"></p><textarea id="src" readonly rows="8" spellcheck="false" aria-label="Creatine script"></textarea>
+<p id="note">These are drawn by running your Creatine.js, with sample history of two days already taken. iOS draws its own fonts, icons and spacing, so expect small differences on your phone.</p></div></div>
+<script>{
+async function creatine({Script,Notification,ListWidget,Color,Alert,Date,FileManager,Size,SFSymbol,Font,console,config,args}){
+const TIMES = [
+  "08:00",
+  "10:30",
+  "13:00",
+  "15:30",
+  "18:00",
+  "20:30",
+];
+
+const DAYS_AHEAD = Math.floor(60 / TIMES.length);
+
+const ID_PREFIX = "creatine-";
+const SCRIPT_NAME = encodeURIComponent(Script.name());
+const RUN_URL = "scriptable:///run/" + SCRIPT_NAME;
+const TAKEN_URL = RUN_URL + "?action=taken";
+
+const pad = (n) => String(n).padStart(2, "0");
+const dayKey = (d) =>
+  [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join(
+    "-",
+  );
+const clock = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+function addDays(date, days) {
+  return new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate() + days,
+  );
+}
+
+function slotsOn(day) {
+  return TIMES.map((time) => {
+    const [hour, minute] = time.split(":").map(Number);
+    const date = new Date(
+      day.getFullYear(),
+      day.getMonth(),
+      day.getDate(),
+      hour,
+      minute,
+    );
+    return { id: `${ID_PREFIX}${dayKey(day)}-${time}`, date };
+  });
+}
+
+const files = FileManager.local();
+const statePath = files.joinPath(
+  files.documentsDirectory(),
+  "creatine-reminder.json",
+);
+
+function loadState() {
+  const defaults = {
+    taken: [],
+    scheduled: [],
+    needsSync: false,
+    widgetCanSync: true,
+  };
+  if (!files.fileExists(statePath)) return defaults;
+  return {
+    ...defaults,
+    ...JSON.parse(files.readString(statePath)),
+  };
+}
+
+function saveState(state) {
+  files.writeString(statePath, JSON.stringify(state));
+}
+
+const isTaken = (state, date) => state.taken.includes(dayKey(date));
+
+function streak(state, now) {
+  let day = isTaken(state, now) ? now : addDays(now, -1);
+  let count = 0;
+  while (isTaken(state, day)) {
+    count++;
+    day = addDays(day, -1);
+  }
+  return count;
+}
+
+function wantedSlots(state, now) {
+  const firstDay = isTaken(state, now) ? 1 : 0;
+  const slots = [];
+  for (let i = 0; i < DAYS_AHEAD; i++) {
+    slots.push(...slotsOn(addDays(now, firstDay + i)));
+  }
+  return slots.filter((slot) => slot.date > now);
+}
+
+async function ourIds(notifications) {
+  return (await notifications)
+    .map((n) => n.identifier)
+    .filter((id) => id.startsWith(ID_PREFIX));
+}
+
+async function scheduleSlot(slot, isLast) {
+  const n = new Notification();
+  n.identifier = slot.id;
+  n.threadIdentifier = "creatine";
+  n.title = "Take your creatine";
+  n.body = isLast
+    ? "Last planned reminder. Mark as taken to plan more."
+    : "Hold this notification to mark it as taken.";
+  n.sound = "default";
+  n.openURL = RUN_URL;
+  n.addAction("Taken", TAKEN_URL, false);
+  n.setTriggerDate(slot.date);
+  await n.schedule();
+}
+
+async function syncReminders(state, inWidget) {
+  const now = new Date();
+  const wanted = wantedSlots(state, now);
+  const wantedIds = wanted.map((slot) => slot.id);
+  const pending = await ourIds(Notification.allPending());
+
+  const futureIds = Array.from({ length: DAYS_AHEAD + 1 }, (_, i) =>
+    slotsOn(addDays(now, i)),
+  )
+    .flat()
+    .filter((slot) => slot.date > now)
+    .map((slot) => slot.id);
+  const expected = state.scheduled.filter((id) =>
+    futureIds.includes(id),
+  );
+  if (inWidget && expected.length > 0 && pending.length === 0) {
+    throw new Error("The widget cannot see the planned reminders.");
+  }
+
+  const stale = pending.filter((id) => !wantedIds.includes(id));
+  if (stale.length > 0) await Notification.removePending(stale);
+
+  for (const [i, slot] of wanted.entries()) {
+    const isLast = i === wanted.length - 1;
+    const wasLast =
+      slot.id === state.scheduled[state.scheduled.length - 1];
+    if (!pending.includes(slot.id) || (wasLast && !isLast))
+      await scheduleSlot(slot, isLast);
+  }
+
+  if (isTaken(state, now)) {
+    const delivered = await ourIds(Notification.allDelivered());
+    if (delivered.length > 0)
+      await Notification.removeDelivered(delivered);
+  }
+
+  const after = await ourIds(Notification.allPending());
+  if (after.some((id) => stale.includes(id))) {
+    throw new Error("Some reminders could not be cancelled.");
+  }
+  if (wantedIds.some((id) => !after.includes(id))) {
+    throw new Error(
+      "Allow notifications for Scriptable in Settings.",
+    );
+  }
+
+  state.scheduled = wantedIds;
+  state.needsSync = false;
+  saveState(state);
+}
+
+async function setTaken(state, taken, inWidget) {
+  const today = dayKey(new Date());
+  state.taken = state.taken.filter((day) => day !== today);
+  if (taken) state.taken.push(today);
+  state.needsSync = true;
+  saveState(state);
+  await syncReminders(state, inWidget);
+}
+
+function buildWidget(state) {
+  const now = new Date();
+  const taken = isTaken(state, now);
+  const next = slotsOn(now).find((slot) => slot.date > now);
+  const days = streak(state, now);
+
+  const background = taken
+    ? new Color("#1F7A4D")
+    : Color.dynamic(new Color("#FFFFFF"), new Color("#1C1C1E"));
+  const primary = taken
+    ? Color.white()
+    : Color.dynamic(new Color("#1C1C1E"), new Color("#FFFFFF"));
+  const secondary = taken
+    ? new Color("#D5F0E1")
+    : Color.dynamic(new Color("#5F5F65"), new Color("#AEAEB2"));
+
+  const widget = new ListWidget();
+  widget.backgroundColor = background;
+  widget.setPadding(0, 0, 0, 0);
+
+  const card = widget.addStack();
+  card.layoutVertically();
+  card.backgroundColor = background;
+  card.setPadding(16, 16, 16, 16);
+
+  const addLine = (parent, text, font, color) => {
+    const line = parent.addText(text);
+    line.font = font;
+    line.textColor = color;
+    line.lineLimit = 1;
+    line.minimumScaleFactor = 0.7;
+    return line;
+  };
+
+  const header = card.addStack();
+  header.centerAlignContent();
+  addLine(header, "Creatine", Font.semiboldSystemFont(15), primary);
+  header.addSpacer();
+  const icon = header.addImage(
+    SFSymbol.named(taken ? "checkmark.circle.fill" : "circle")
+      .image,
+  );
+  icon.imageSize = new Size(22, 22);
+  icon.tintColor = taken ? Color.white() : secondary;
+
+  card.addSpacer();
+
+  if (taken) {
+    const weekday = now.toLocaleDateString("en-GB", {
+      weekday: "long",
+    });
+    addLine(card, "Taken", Font.boldSystemFont(26), primary);
+    addLine(card, weekday, Font.systemFont(13), secondary);
+    card.addSpacer(4);
+    const footer = state.needsSync
+      ? "Tap to stop reminders"
+      : `${days}-day streak`;
+    addLine(card, footer, Font.mediumSystemFont(13), primary);
+    widget.url = state.needsSync ? TAKEN_URL : RUN_URL;
+  } else {
+    addLine(
+      card,
+      next ? `Next reminder ${clock(next.date)}` : "Not taken yet",
+      Font.systemFont(13),
+      secondary,
+    );
+    card.addSpacer(8);
+    const button = card.addStack();
+    button.backgroundColor = new Color("#1F7A4D");
+    button.cornerRadius = 12;
+    button.setPadding(10, 0, 10, 0);
+    button.addSpacer();
+    addLine(
+      button,
+      "Mark taken",
+      Font.semiboldSystemFont(15),
+      Color.white(),
+    );
+    button.addSpacer();
+    if (state.widgetCanSync && card.setAction)
+      card.setAction("Mark creatine as taken", { id: "taken" });
+    widget.url = TAKEN_URL;
+  }
+
+  const midnight = addDays(now, 1);
+  if (taken && state.needsSync)
+    widget.refreshAfterDate = new Date(now.getTime() + 60 * 1000);
+  else
+    widget.refreshAfterDate = !taken && next ? next.date : midnight;
+  return widget;
+}
+
+async function runInWidget() {
+  const state = loadState();
+  if (args.widgetAction && args.widgetAction.id === "taken") {
+    try {
+      await setTaken(state, true, true);
+    } catch (error) {
+      console.error(error);
+      state.widgetCanSync = false;
+      saveState(state);
+    }
+  }
+  Script.setWidget(buildWidget(state));
+}
+
+async function showStatus(state) {
+  const now = new Date();
+  const taken = isTaken(state, now);
+  const next = wantedSlots(state, now)[0];
+  const nextDay =
+    dayKey(next.date) === dayKey(now) ? "today" : "tomorrow";
+
+  const alert = new Alert();
+  alert.title = taken
+    ? "Creatine taken today"
+    : "Creatine not taken yet";
+  const when = `${nextDay} at ${clock(next.date)}`;
+  const days = streak(state, now);
+  alert.message = `Next reminder: ${when}.\nStreak: ${days}`;
+  alert.addAction(taken ? "Undo" : "Mark taken");
+  alert.addCancelAction("Close");
+  if ((await alert.presentAlert()) === 0)
+    await setTaken(state, !taken, false);
+}
+
+async function runInApp() {
+  const state = loadState();
+  try {
+    if (args.queryParameters.action === "taken") {
+      await setTaken(state, true, false);
+    } else {
+      await syncReminders(state, false);
+    }
+    await showStatus(state);
+  } catch (error) {
+    const alert = new Alert();
+    alert.title = "Reminders not updated";
+    alert.message = error.message;
+    alert.addCancelAction("Close");
+    await alert.presentAlert();
+  }
+  Script.setWidget(buildWidget(state));
+}
+
+if (config.runsInWidget || args.widgetAction) await runInWidget();
+else await runInApp();
+Script.complete();
+
+}
+const $=i=>document.getElementById(i),RD=Date,p2=n=>String(n).padStart(2,'0');
+const key=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`,hm=d=>p2(d.getHours())+':'+p2(d.getMinutes());
+const day=(o,m=0)=>{const n=new RD;return new RD(n.getFullYear(),n.getMonth(),n.getDate()+o,0,m)};
+let uid=0;
+const icon=(n,s,c)=>{const e=document.createElement('div'),id='m'+uid++;e.style.color=c;
+ e.innerHTML=n==='circle'?`<svg width="${s}" height="${s}" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>`
+ :`<svg width="${s}" height="${s}" viewBox="0 0 22 22"><mask id="${id}"><rect width="22" height="22" fill="#fff"/><path d="M6.8 11.4l3 3.2 5.4-7" fill="none" stroke="#000" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></mask><circle cx="11" cy="11" r="10" fill="currentColor" mask="url(#${id})"/></svg>`;return e};
+class Color{constructor(h){this.css=h}static white(){return new Color('#fff')}static dynamic(a,b){return new Color(`light-dark(${a.css},${b.css})`)}}
+const wt={semibold:600,bold:700,medium:500,system:400};
+const Font=new Proxy({},{get:(_,k)=>s=>({s,w:wt[k.match(/^(semibold|bold|medium|system)/)[0]]})});
+class Stack{constructor(){this.k=[]}
+ add(x){this.k.push(x);return x}addStack(){return this.add(new Stack)}addText(text){return this.add({text})}addImage(sym){return this.add({sym})}addSpacer(n){this.add({gap:n??-1})}
+ layoutVertically(){this.v=1}centerAlignContent(){this.c=1}setPadding(...a){this.p=a}setAction(t,o){this.act=o.id}
+ dom(root){const e=document.createElement(root?'div':'div');e.className=root?'':'s'+(this.v?' v':'');
+  if(this.p){const[t,l,b,r]=this.p;e.style.padding=`${t}px ${r}px ${b}px ${l}px`}
+  if(this.backgroundColor)e.style.background=this.backgroundColor.css;if(this.cornerRadius)e.style.borderRadius=this.cornerRadius+'px';if(this.c)e.style.alignItems='center';
+  for(const x of this.k){let d;if(x instanceof Stack)d=x.dom();else if(x.text!=null){d=document.createElement('div');d.className='t';d.textContent=x.text;d.style.cssText=`font-size:${x.font.s}px;font-weight:${x.font.w};color:${x.textColor.css}`}
+   else if(x.sym)d=icon(x.sym,x.imageSize.w,x.tintColor.css);else{d=document.createElement('div');x.gap<0?d.className='g':d.style.cssText=`flex:none;width:1px;height:${x.gap}px`}e.append(d)}return e}}
+function phone(sees=true){const p={now:0,pend:new Map,disk:{},ask:async()=>-1};
+ p.reset=()=>{p.pend.clear();p.disk={'/d/creatine-reminder.json':JSON.stringify({taken:[key(day(-2)),key(day(-1))]})}};p.reset();
+ p.run=async({widget=false,action=null,query={},ask=async()=>-1}={})=>{const vis=!widget||sees;let out;
+  class D extends RD{constructor(...a){a.length?super(...a):super(p.now)}static now(){return p.now}}
+  class Notification{addAction(){}setTriggerDate(d){this.d=d}async schedule(){if(vis)p.pend.set(this.identifier,this)}static async allPending(){return vis?[...p.pend.values()].filter(n=>+n.d>p.now):[]}static async allDelivered(){return[]}static async removePending(a){a.forEach(i=>p.pend.delete(i))}static async removeDelivered(){}}
+  class Alert{constructor(){this.a=[]}addAction(t){this.a.push(t)}addCancelAction(t){this.x=t}presentAlert(){return ask(this)}}
+  await creatine({Notification,Alert,Color,Font,ListWidget:Stack,Date:D,console:{error(){}},Script:{name:()=>'Creatine',setWidget:w=>out=w,complete(){}},
+   FileManager:{local:()=>({documentsDirectory:()=>'/d',joinPath:(a,b)=>a+'/'+b,fileExists:f=>f in p.disk,readString:f=>p.disk[f],writeString:(f,s)=>p.disk[f]=s})},
+   Size:class{constructor(w,h){this.w=w;this.h=h}},SFSymbol:{named:n=>({image:n})},config:{runsInWidget:widget},args:{widgetAction:action?{id:action}:null,queryParameters:query}});return out};return p}
+function mount(host,w,dark,tag='div'){const e=document.createElement(tag);e.className='w'+(dark?' dark':'');e.style.background=w.backgroundColor.css;const r=w.dom(true);e.append(...r.childNodes);host.replaceChildren(e);
+ for(const t of e.querySelectorAll('.t')){const f=parseFloat(t.style.fontSize);let s=1;while(t.scrollWidth>=t.clientWidth&&t.scrollWidth>=126&&s>.7){s-=.03;t.style.fontSize=f*s+'px'}}return e}
+const me=phone();let off=0,cur,q=Promise.resolve(),closeAsk=null;
+const dark=()=>$('lk2').checked;
+const ask=a=>new Promise(res=>{$('askt').textContent=a.title;$('askm').textContent=a.message;$('no').textContent=a.x;$('yes').textContent=a.a[0]||'';$('yes').hidden=!a.a.length;$('ask').hidden=false;$('no').focus();
+ closeAsk=v=>{$('ask').hidden=true;closeAsk=null;res(v)}});
+$('no').onclick=()=>closeAsk?.(-1);$('yes').onclick=()=>closeAsk?.(0);
+function paint(){const e=mount($('live'),cur,dark(),'button');e.onclick=tap;$('phone').className=dark()?'dark':'';const d=new RD(me.now);$('clk').textContent=$('tv').textContent=hm(d);
+ const taken=JSON.parse(me.disk['/d/creatine-reminder.json']).taken.includes(key(d));
+ $('times').innerHTML=['08:00','10:30','13:00','15:30','18:00','20:30'].map(t=>{const past=t<=hm(d),st=past?'time passed':taken?'cancelled':'planned';return`<li class="${st==='cancelled'?'off':st==='planned'?'on':''}"><b>${t}</b><small>${st}</small></li>`}).join('')}
+const go=f=>{closeAsk?.(-1);return q=q.then(f).then(w=>{cur=w;paint()})};
+const tap=()=>{const act=cur.k[0].act;go(()=>act?me.run({widget:true,action:act}):me.run({ask}))};
+const sync=()=>go(()=>{me.now=+day(off,+$('time').value);return me.run()});
+$('time').oninput=sync;document.querySelectorAll('[name=look]').forEach(r=>r.onchange=paint);
+$('next').onclick=()=>{off++;$('time').value=420;sync()};$('reset').onclick=()=>{off=0;$('time').value=675;go(()=>{me.reset();me.now=+day(0,675);return me.run()})};
+const fn=creatine.toString();$('src').value=fn.slice(fn.indexOf('\n')+1,fn.lastIndexOf('\n')).trim()+'\n';
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('src').value);$('said').textContent='Copied. Now paste it into Scriptable.'}catch{$('src').focus();$('src').select();$('said').textContent='Copying was blocked. The script is selected below, so copy it from there.'}};
+const states=[['Not taken yet','Light mode. Shows when the next reminder comes.',675,0,0,1],['Not taken yet, dark','The same state in dark mode.',675,1,0,1],['After the last reminder','From 20:30 there are no more reminders that day.',1290,0,0,1],['Taken','The rest of the day\'s reminders are cancelled.',675,0,1,1],['Needs a second tap','Only if iOS stops the widget from cancelling reminders itself.',675,0,1,0]];
+document.fonts.ready.then(async()=>{await sync();for(const[t,c,m,dk,tk,sees]of states){const p=phone(!!sees);p.now=+day(0,m);await p.run();const w=await p.run({widget:true,action:tk?'taken':null});
+ const f=document.createElement('figure'),h=document.createElement('div'),k=document.createElement('figcaption'),b=document.createElement('b');b.textContent=t;k.append(b,c);f.append(h,k);$('all').append(f);mount(h,w,dk)}});
+}</script></body></html>

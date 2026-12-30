@@ -1,0 +1,22 @@
+{
+ "_about": "Settings of the athlete. The coach fills this in during onboarding. Every script reads it through tools/settings.py. See SETUP.md, 'config.json'.",
+ "name": null,
+ "coach_name": "Coach Puckie",
+ "tone": "Mentor",
+ "sex": null,
+ "birth_year": null,
+ "height_cm": null,
+ "weight_kg": null,
+ "protein_g": null,
+ "fat_g": null,
+ "nutrition_goal": "Maintain / performance",
+ "goal": null,
+ "races": [],
+ "place": null,
+ "backfill_from": "",
+ "public": false,
+ "public_nutrition": false,
+ "pool": null,
+ "zwift_dir": null,
+ "moves_host": null
+}

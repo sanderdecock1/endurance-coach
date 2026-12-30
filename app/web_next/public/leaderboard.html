@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1622"><meta name="robots" content="noindex"><title>Leaderboard</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" media="screen" href="sky.css"></head>
+<body data-v="more"><div class="hero"><header class="over"><div class="bar"><a class="c" href="index.html">Coach</a></div><p class="kick">Best times per distance</p><h1>Leaderboard</h1></header></div>
+<main id="app"></main>
+<nav class="tabs" aria-label="Pages"><a href="index.html#today">Today</a><a href="index.html#week">Week</a><a href="index.html#load">Progress</a><a href="index.html#race">Race</a><a href="index.html#more" aria-current="page">More</a></nav>
+<script src="leaderboard.js"></script><script>
+{
+  const L = window.LEADERBOARD || { distances: [], athletes: [] }, app = document.getElementById('app'), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const secs = t => t.split(':').map(Number).reduce((a, v) => a * 60 + v, 0), hms = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + x; };
+  const day = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; let cur = location.hash.slice(1);
+  function render() {
+    const d = L.distances.find(x => x.key === cur) || L.distances[0]; if (!d) { app.innerHTML = '<p class="s">No times yet.</p>'; return; }
+    const has = L.athletes.filter(a => a.pbs?.[d.key]?.time).map(a => ({ a, s: secs(a.pbs[d.key].time) })).sort((x, y) => x.s - y.s), none = L.athletes.filter(a => !a.pbs?.[d.key]?.time), best = Object.fromEntries(L.distances.map(q => [q.key, Math.min(...L.athletes.map(a => a.pbs?.[q.key]?.time).filter(Boolean).map(secs))]));
+    app.innerHTML = `<div class="seg" role="group" aria-label="Distance">${L.distances.map(q => `<button aria-pressed="${q === d}" data-k="${esc(q.key)}">${esc(q.label)}</button>`).join('')}</div><div class="grid"><section class="b"><h2>${esc(d.label)}</h2><div style="margin-top:8px">${has.map((x, i) => { const p = x.a.pbs[d.key]; return `<div class="lb"><div class="p">${i && x.s === has[i - 1].s ? '=' : i + 1}</div><div><b style="font-weight:650">${esc(x.a.name)}</b><small>${[day(p.date), p.source].filter(Boolean).map(esc).join(', ')}</small></div><div class="tm">${esc(p.time)}<small>${hms(x.s / d.km)}/km${i ? `, +${hms(x.s - has[0].s)}` : ''}</small></div></div>`; }).join('')}${none.map(a => `<div class="lb none"><div></div><div>${esc(a.name)}</div><div>no time yet</div></div>`).join('')}</div></section><section class="b"><h2>All distances</h2><div class="scroll" style="margin-top:12px"><table><tr><th>Athlete</th>${L.distances.map(q => `<th class="num">${esc(q.label)}</th>`).join('')}</tr>${L.athletes.map(a => `<tr><td>${esc(a.name)}</td>${L.distances.map(q => { const t = a.pbs?.[q.key]?.time; return `<td class="num">${t ? secs(t) === best[q.key] ? `<b>${esc(t)}</b>` : esc(t) : '–'}</td>`; }).join('')}</tr>`).join('')}</table></div><p class="key" style="display:block">Bold is the fastest. Updated ${day(L.updated)}. Want your time on here? Send it to ${esc(L.athletes[0]?.name || 'the owner')}.</p></section></div>`;
+    app.querySelectorAll('.seg button').forEach(b => b.onclick = () => { cur = b.dataset.k; history.replaceState(null, '', '#' + cur); render(); app.querySelector(`[data-k="${CSS.escape(cur)}"]`).focus(); });
+  }
+  render();
+}
+</script><script src="sky-scene.js"></script><script src="sky-page.js"></script></body></html>
