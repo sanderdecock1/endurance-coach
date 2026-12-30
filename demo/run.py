@@ -1,11 +1,11 @@
 """See the dashboard with an invented athlete:  python demo/run.py   then open http://localhost:8791 (PIN 2468). Needs Python and Node. Stop with Ctrl+C."""
-import json, shutil, subprocess, sys, time, urllib.request
+import json, os, shutil, subprocess, sys, time, urllib.request
 from pathlib import Path
 import make_demo
 port = sys.argv[1] if len(sys.argv) > 1 else "8791"; node = shutil.which("node")
 if not node: raise SystemExit("Node.js 18 or newer is needed: https://nodejs.org/")
 out = make_demo.make(Path(__file__).resolve().parent / ".data")   # a new athlete without history: make_demo.py --fresh
-srv = subprocess.Popen([node, str(make_demo.APP / "web_next/tools/serve_test.js"), str(out / "snapshot"), port, str(out / "site")])
+srv = subprocess.Popen([node, str(make_demo.APP / "web_next/tools/serve_test.js"), str(out / "snapshot"), port, str(out / "site")], env={**os.environ, "ROUTES": str(out / "routes")})
 def chat():   # a short talk with the coach about the next real session, so the chat isn't empty
     now = str(make_demo.today()); days = json.loads((out / "plans/sessions.json").read_text(encoding="utf-8"))["days"]; mon = str(make_demo.today() - make_demo.D(make_demo.today().weekday())); sun = str(make_demo.date.fromisoformat(mon) + make_demo.D(6))
     day, old = next((d["date"], s) for d in days if d["date"] >= now for s in d["sessions"] if s["sport"] in ("bike", "run")); new = make_demo.easy_ride(50, "Bike — easy indoor ride"); total = sum(s["duration_min"] for d in days if mon <= d["date"] <= sun for s in d["sessions"])

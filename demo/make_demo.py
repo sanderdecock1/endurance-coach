@@ -29,6 +29,7 @@ def make(out, fresh=False):   # fresh: day one, nothing done yet and only the ba
     R = random.Random(7); T = today(); mon = T - D(T.weekday()); start = mon - D(7 * PAST); race = mon + D(7 * (25 if fresh else WEEKS - 1 - PAST) + 6); out = Path(out)
     if out.exists(): shutil.rmtree(out)
     for d in ("plans", "metrics", "dashboard", "reports", "library", "snapshot", "site"): (out / d).mkdir(parents=True)
+    shutil.copytree(REPO / "demo/routes", out / "routes")   # example loops from a park, made with app/tools/routes
     days, acts, laps, plan_rows, done_rows = [], [], {}, [], []; nid = 1000
     for wk in range(-PAST, 3):
         f = .75 + .45 * (wk + PAST) / PAST if wk % 4 != 2 else .72; m = lambda x: int(round(x * f / 5) * 5)
@@ -56,7 +57,7 @@ def make(out, fresh=False):   # fresh: day one, nothing done yet and only the ba
     health[-1].update(sleep_s=round(7.5 * 3600), readiness=78, rhr=47)   # a good night before the day you look at
     dump = lambda p, o: (out / p).write_text(json.dumps(o, ensure_ascii=False, indent=1), encoding="utf-8")
     goal = {"name": "Ironman Thun", "date": str(race)}
-    dump("config.json", {"name": "Alex", "coach_name": "Coach Puckie", "tone": "Mentor", "sex": "female", "birth_year": T.year - 34, "height_cm": 174, "weight_kg": 72, "goal": goal, "races": [{"priority": "A", **goal}], "place": {"lat": 46.95, "lon": 7.45, "tz": "Europe/Zurich"}, "public": False})
+    dump("config.json", {"name": "Alex", "coach_name": "Coach Puckie", "tone": "Mentor", "sex": "female", "birth_year": T.year - 34, "height_cm": 174, "weight_kg": 72, "goal": goal, "races": [{"priority": "A", **goal}], "place": {"lat": 46.95, "lon": 7.45, "tz": "Europe/Zurich"}, "public": False, **({"moves_host": "/moves-data"} if os.environ.get("MOVES") else {})})   # MOVES=<folder with the 3D exercises, see app/web_next/moves> shows those too
     dump("plans/sessions.json", {"block": "Build 2", "ftp": FTP, "thresholds": {"ftp": FTP, "lthr": LTHR, "easy_hr": list(EASY), "threshold_pace": "4:55", "css": CSS}, "days": days})
     big = {str(k): v for k, v in zip(range(PAST, WEEKS), [13.5, 11, 13.5, 14, 13, 10, 7, 4])}
     dump("plans/season_outline.json", {"start": str(start), "race": {**goal, "short": "Thun", "sub": "3.8 km swim, 180 km bike, 42.2 km run", "text": "Your first full Ironman."}, "course": {"swim_m": 3800, "bike_km": 180, "run_km": 42.195, "climb_m": 2000, "start": "06:50"},

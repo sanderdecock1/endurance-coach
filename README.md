@@ -34,19 +34,35 @@ The Alps behind it follow the real sun and moon.
 | ![The wall dashboard at sunset](docs/wall-sunset.webp) | ![The wall dashboard at night](docs/wall-night.webp) |
 | **20:35**, the sun goes down behind the mountains | **22:15**, dark and calm |
 
-**And a page for every detail.**
+### Routes that fit the workout
+Three loops for every run and ride outside, from 3 to 180 km: a flat one, one on roads you know, one that is new. You see the heights, the busy roads and where you need a headlamp. Pick one and send it to your watch or bike computer.
+
+![Three loops for a 10 km run, with the parts without street lights marked on the map](docs/routes.webp)
+
+<sub>Map: OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors</sub>
+
+### Strength in 3D
+The exercises in your plan move in 3D. Turn them around, see which muscles work, and compare the common mistakes with the right form. There are 680 exercises to look through.
+
+| | |
+|---|---|
+| ![A squat in 3D, with the working muscles in colour](docs/strength.webp) | ![The exercises in your plan](docs/moves.webp) |
+
+*Routes and 3D exercises are extras: ask your coach to set them up when the rest works.*
+
+### A page for every detail
 
 | | |
 |---|---|
 | ![A workout, step by step](docs/workout.webp) | ![Progress towards race day](docs/progress.webp) |
-| **Workouts** step by step, next to what you really did | **Progress**: the season, your longest sessions, fitness and body |
-| ![The race simulator](docs/race.webp) | ![The season as a mountain road](docs/road.webp) |
-| **Race day**: slide your paces and see your finish time | **The road**: your season as a mountain ridge |
+| **Workouts** step by step, next to what you really did | **Progress**: the season and your longest sessions so far |
+| ![The race simulator](docs/race.webp) | ![Fitness, fatigue and form](docs/fitness.webp) |
+| **Race day**: slide your paces and see your finish time | **Fitness**: fitness, fatigue and form, and where the plan takes them |
 
 <p>
 <img src="docs/phone-today.webp" width="32%" alt="Today on a phone">
-<img src="docs/phone-week.webp" width="32%" alt="The week on a phone">
-<img src="docs/phone-chat.webp" width="32%" alt="The chat on a phone">
+<img src="docs/phone-routes.webp" width="32%" alt="Routes on a phone">
+<img src="docs/phone-strength.webp" width="32%" alt="A strength exercise on a phone">
 </p>
 
 Also inside: weather with the best hour for your run, swim sheets to print, and a leaderboard for you and your friends.

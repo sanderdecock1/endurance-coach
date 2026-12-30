@@ -24,7 +24,7 @@ window.Routes = (function () {
   // ---------- the row in the workout
   function row(q, iso, n) {
     if (!A.D.routes) return ''; const c = ofItem(q, iso); if (!c) return ''; const r = mine(c.key);
-    return `<a class="rt-row" href="#route-${iso}${n ? '.' + n : ''}" style="--c:var(--${c.sport})" data-rs="${c.sport}" data-rk="${esc(c.key)}"><span class="rt-th" aria-hidden="true"></span><span class="rt-tx"><b>${r ? esc(P.name(r)) : 'Pick a route'}</b><span>${r ? `Your route, ${km1(r.km)} km${off(r, c) ? `. The workout is now about ${Math.round(c.km)} km` : ''}` : `Loops from <span class="rt-fr">${esc(c.sport === 'run' ? spotOf(liked()).name : 'home')}</span>, about ${Math.round(c.km)} km`}</span></span>${NEXT}</a>`;
+    return `<a class="rt-row" href="#route-${iso}${n ? '.' + n : ''}" style="--c:var(--${c.sport})" data-rs="${c.sport}" data-rk="${esc(c.key)}"><span class="rt-th" aria-hidden="true"></span><span class="rt-tx"><b>${r ? esc(P.name(r)) : 'Pick a route'}</b><span>${r ? `Your route, ${km1(r.km)} km${off(r, c) ? `. The workout is now about ${Math.round(c.km)} km` : ''}` : `Loops from <span class="rt-fr">${esc(spotOf(c.sport === 'run' ? liked() : 'home').name)}</span>, about ${Math.round(c.km)} km`}</span></span>${NEXT}</a>`;
   }
   const off = (r, c) => Math.abs(r.km - c.km) / c.km > .15;
   const shape = (L, on, dk) => { const Q = L.map(r => P.dec(r.p)), k = Math.cos(Q[0][0][0] * Math.PI / 180), all = Q.flat(), x = all.map(p => p[1] * k), y = all.map(p => -p[0]), a = Math.min(...x), b = Math.min(...y), s = 52 / Math.max(Math.max(...x) - a, Math.max(...y) - b), ox = 32 - (Math.max(...x) - a) * s / 2, oy = 32 - (Math.max(...y) - b) * s / 2, X = p => ((p[1] * k - a) * s + ox).toFixed(1), Y = p => ((-p[0] - b) * s + oy).toFixed(1);
