@@ -29,3 +29,5 @@
 @keyframes cblink{0%,95%,100%{transform:none}97.500%{transform:scaleY(.1)}}@keyframes clook{0%,100%{transform:translate(-1.500px,-3px)}50%{transform:translate(2px,-3px)}}@keyframes cdot{0%,60%,100%{opacity:.35}30%{opacity:1}}@keyframes cspin{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){#chat,#cbtn{transition:none}}
 .c-rt{display:inline-flex;margin:4px 0}
+body:has(#cbtn) .towall{right:calc(var(--g) + 74px)}
+@media(min-width:960px){body:has(#cbtn) .towall{right:112px;bottom:42px}}

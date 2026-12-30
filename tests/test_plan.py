@@ -11,7 +11,7 @@ def ok(n, c, more=""):
     global bad; bad += not c; print(("ok   " if c else "FAIL ") + n + ("" if c else f"  -> {str(more)[:700]}"))
 MON, NOW = "2027-03-08", datetime(2027, 3, 10, 9, 0); snap = lambda f: json.loads((TMP / "snapshot" / f).read_text(encoding="utf-8")); acts = [a for a in snap("state.json")["activities"] if a["date"] < "2027-03-10"]
 EX = {"activities": acts, "health": snap("health.json")["days"], "comments": [], "moves": [], "matches": [], "checkins": []}; import pool_check; POOL = pool_check.hours(MON)
-ok("words in the prompts are filled in", (t := settings.fill("{NAME} {COACH} {GOAL}")) == "Alex Coach Puckie Lakeside Long Distance on 2027-09-12", t)
+ok("words in the prompts are filled in", (t := settings.fill("{NAME} {COACH} {GOAL}")) == "Alex Coach Puckie Ironman Thun on 2027-05-02", t)
 for f in ("coachchat/prompt.md", "sunday_checkin_prompt.md", "weekly_report_prompt.md"):
     left = [w for w in ("{NAME}", "{COACH}", "{GOAL}", "{TONE}") if w in settings.fill((REPO / "app/tools" / f).read_text(encoding="utf-8"))]; ok(f"nothing left to fill in: {f}", not left, left)
 ok("no pool in the settings: every hour is open", POOL[0][0] == "00:00 - 23:59" and len(POOL) == 7)

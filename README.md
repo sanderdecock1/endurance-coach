@@ -2,9 +2,9 @@
 
 A personal coach for swimming, cycling, running and triathlon, built on [Claude Code](https://code.claude.com/docs) and your Garmin watch. It makes your plan, sends the workouts to your watch, looks at how your training and your body are doing, and adjusts the plan every week. Your own dashboard shows it all.
 
-![The dashboard on the day of a workout](docs/today.png)
+![The wall dashboard: today's workout, the week, the weather, your body and the way to the race, in front of the Alps](docs/wall.webp)
 
-*All pictures show an invented athlete.*
+*The wall dashboard, 53 days before Ironman Thun. The race is real, the athlete and all the training data are invented.*
 
 ## The coach
 - **Works towards your race.** It plans the season back from your goal, around your hours, your history and your injuries.
@@ -18,25 +18,38 @@ A personal coach for swimming, cycling, running and triathlon, built on [Claude 
 ## Chat with your coach
 Rain? Tired legs? Only 40 minutes? Ask. The coach suggests another workout, and your plan and your watch change only after you tap **Use this**.
 
-![A chat in which the coach swaps a run for an indoor ride](docs/chat.png)
+![A chat in which the coach swaps a hard ride for an easy one](docs/chat.webp)
 
 ## The dashboard
-For phone, tablet and computer. New activities appear within about 5 minutes, and by default only you can open it, with a PIN.
+For the wall, your desk, a tablet and your phone. New activities appear within about 5 minutes, and by default only you can open it, with a PIN.
+
+**Everything on one page.** Put it on a tablet or a monitor and leave it on. The bigger the screen, the more it shows: here with next week, the charts and every step of today's workout.
+
+![The wall dashboard on a big monitor](docs/wall-large.webp)
+
+The Alps behind it follow the real sun and moon.
 
 | | |
 |---|---|
-| ![A workout, step by step](docs/workout.png) | ![Progress towards race day](docs/progress.png) |
+| ![The wall dashboard at sunset](docs/wall-sunset.webp) | ![The wall dashboard at night](docs/wall-night.webp) |
+| **20:35**, the sun goes down behind the mountains | **22:15**, dark and calm |
+
+**And a page for every detail.**
+
+| | |
+|---|---|
+| ![A workout, step by step](docs/workout.webp) | ![Progress towards race day](docs/progress.webp) |
 | **Workouts** step by step, next to what you really did | **Progress**: the season, your longest sessions, fitness and body |
-| ![The race simulator](docs/race.png) | ![The season as a mountain road](docs/road.png) |
+| ![The race simulator](docs/race.webp) | ![The season as a mountain road](docs/road.webp) |
 | **Race day**: slide your paces and see your finish time | **The road**: your season as a mountain ridge |
 
 <p>
-<img src="docs/phone-week.png" width="32%" alt="The week on a phone">
-<img src="docs/phone-chat.png" width="32%" alt="The chat on a phone">
-<img src="docs/phone-body.png" width="32%" alt="Body signals on a phone">
+<img src="docs/phone-today.webp" width="32%" alt="Today on a phone">
+<img src="docs/phone-week.webp" width="32%" alt="The week on a phone">
+<img src="docs/phone-chat.webp" width="32%" alt="The chat on a phone">
 </p>
 
-Also inside: weather with the best hour for your run, swim sheets to print, a leaderboard for you and your friends, and a view of the Alps that follows the real light of the day.
+Also inside: weather with the best hour for your run, swim sheets to print, and a leaderboard for you and your friends.
 
 ## Get started
 You need a computer, a Garmin watch or bike computer, and [Claude Code](https://code.claude.com/docs/en/setup) with a Claude subscription. The rest is free.
