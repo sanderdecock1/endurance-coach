@@ -1,0 +1,87 @@
+// The live demo: this script plays the server, the weather and the coach, all in the browser. Nothing is sent anywhere, and what you change is gone when you close the tab.
+// The day is always the same one, the time of day is yours. Loaded first on every page by demo/build_live.py.
+window.DEMO = (function () {
+  const { sport, day } = document.currentScript.dataset, KEY = 'demo-' + sport, R = Date, p2 = n => String(n).padStart(2, '0');
+  { const n = new R(), o = +new R(`${day}T${p2(n.getHours())}:${p2(n.getMinutes())}:${p2(n.getSeconds())}`) - +n; window.Date = class extends R { constructor(...a) { a.length ? super(...a) : super(R.now() + o); } static now() { return R.now() + o; } }; }
+  let st = null; try { st = JSON.parse(sessionStorage.getItem(KEY)); } catch { }
+  const fresh = !st; st ||= { owner: true, chat: null, n: 0, conv: 1, comments: {}, checkins: {}, moves: {}, matches: {}, routes: {}, courses: {}, edits: [] };
+  const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(st)); } catch { } }, now = () => new Date().toISOString(), real = window.fetch.bind(window), files = {}, file = f => files[f] ||= real(f).then(r => r.json());
+  if (fresh) try { localStorage.removeItem('chatRead'); } catch { }
+
+  // ---------- the coach: a few ready-made answers, worked out from the invented plan
+  const S = (name, dur, target, zone) => ({ name, dur, target, zone }), mins = d => +(/^([\d.]+) min/.exec(d || '') || [])[1] || (/^([\d.]+) s/.exec(d || '') || [])[1] / 60 || 0;
+  const easy = (sp, m) => sp === 'bike' ? { sport: 'bike', title: 'Bike — easy ride', duration_min: m, load: Math.round(m * .7), time_hint: 'Indoor', purpose: 'Easy minutes that still count', steps: [S('Warm-up', '10 min', '110–130 W', 'z1'), S('Endurance', `${m - 15} min`, '143–158 W', 'z2'), S('Cool-down', '5 min', '100–120 W', 'z1')] }
+    : { sport: 'run', title: 'Run — easy', duration_min: m, load: Math.round(m * .95), distance: `~${Math.round(m / 6.1)} km`, purpose: 'Easy minutes that still count', steps: [S('Warm-up', '10 min', 'Very easy jog', 'z1'), S('Easy', `${m - 15} min`, 'HR 134–146', 'z2'), S('Cool-down', '5 min', 'Easy jog or walk', 'z1')] };
+  const strip = s => { const o = { ...s }; for (const k of ['key', 'plan_date', 'moved_from', 'nutrition']) delete o[k]; return o; }, name = s => window.App.title(s), when = d => { const A = window.App, t = A.todayISO(); return d === t ? 'today' : d === A.addDays(t, 1) ? 'tomorrow' : 'on ' + A.wday(d); };
+  const next = (t = () => true) => { const A = window.App; for (const d of A.planDays) if (d.date >= A.todayISO()) for (const s of d.sessions || []) if (['run', 'bike'].includes(s.sport) && !A.MX.byKey[s.key] && t(s)) return { d: d.date, s }; return null; };
+  function card(d, before, after, summary) { const A = window.App, m = A.monday(d), tot = A.planDays.filter(x => x.date >= m && x.date <= A.addDays(m, 6)).flatMap(x => x.sessions || []).reduce((t, s) => t + (s.duration_min || 0), 0); return { summary, minutes: [tot, tot - before.duration_min + after.duration_min], items: [{ op: 'replace', date: d, before: strip(before), after }] }; }
+  function shorter(s, m) { // as many hard blocks as fit, the minutes that are left go to the warm-up and the cool-down
+    const b = (s.steps || []).find(x => x.repeat), one = b ? b.steps.reduce((t, x) => t + mins(x.dur), 0) : 0, k = one > 3 ? Math.min(b.repeat, Math.floor((m - 13) / one)) : 0; if (k < 1) return easy(s.sport, m);
+    const left = m - k * one, up = Math.min(15, Math.round(left * .62)), down = Math.min(10, left - up), len = Math.round(k * one + up + down), f = len / s.duration_min;
+    return { ...strip(s), title: s.title.replace(/\d+×/, k + '×'), duration_min: len, load: Math.round(s.load * f), distance: s.distance ? s.distance.replace(/[\d.]+/, v => Math.round(v * f)) : undefined, purpose: k < b.repeat ? 'The hard part stays, only shorter' : 'All the hard work, with less easy time around it', steps: [{ ...s.steps[0], dur: up + ' min' }, { ...b, repeat: k }, { ...s.steps[s.steps.length - 1], dur: Math.round(down) + ' min' }] };
+  }
+  function answer(q) {
+    const A = window.App, n = next(), has = r => r.test(q); if (!n) return { text: 'There is nothing left in this demo week.' }; const { d, s } = n, w = when(d), min = +(/(\d{2,3})\s*(?:min|m\b|')/i.exec(q) || [])[1] || (has(/half an hour/i) ? 30 : has(/an hour/i) ? 60 : 0);
+    if (has(/pain|hurt|injur|sick|ill\b|fever|dizz|chest/i)) return { text: 'Then no hard training. With pain above 3 out of 10, or when you are ill, we rest or keep it very easy. Does it last, or is it serious? See a doctor or physio.\n\nIn your own setup I would now look at your plan with you and take out what doesn\'t fit.' };
+    if (min >= 20 && min < 240) { if (min >= s.duration_min) return { text: `That fits. **${name(s)}** ${w} takes ${s.duration_min} minutes, so you can do all of it.` }; const x = shorter(s, min); return { text: `Then we make it shorter. ${/×/.test(x.title) ? 'You keep the hard part, because that is what this session is for' : 'An easy version does the job'}: **${x.duration_min} minutes** in place of ${s.duration_min}.`, card: card(d, s, x, 'A shorter session') }; }
+    if (has(/rain|indoor|storm|wind|snow|cold|treadmill|weather/i)) { const inside = x => /indoor/i.test(x.time_hint || ''), o = next(x => !inside(x)), pre = inside(s) ? `**${name(s)}** ${w} is on the trainer already, so the rain doesn't matter. ` : ''; if (!o || inside(s) && o.d === d) return { text: pre || 'Nothing outside is planned.' };
+      const m = Math.max(30, Math.round(o.s.duration_min * (o.s.sport === 'bike' ? .8 : 1) / 5) * 5), x = o.s.sport === 'bike' ? { ...easy('bike', m), title: 'Bike — long ride on the trainer' } : { ...strip(o.s), title: o.s.title + ' (treadmill)', time_hint: 'Indoor', notes: 'Set the treadmill to 1% uphill.' };
+      return { text: `${pre}${pre ? `Your next session outside is **${name(o.s)}** ${when(o.d)}. If it still rains then, ` : 'Rain alone is no reason to skip it, but '}you can do ${o.s.sport === 'bike' ? `it on the trainer in ${m} minutes: without stops you need less time for the same work.` : 'the same run on a treadmill, at the same heart rate.'}`, card: card(o.d, o.s, x, 'The same work, indoors') }; }
+    if (has(/last|yesterday|how did/i)) { const a = A.S.activities.filter(a => has(/ride|bike/i) ? a.sport === 'bike' : has(/swim/i) ? a.sport === 'swim' : a.sport === 'run').sort((x, y) => y.date.localeCompare(x.date))[0]; if (!a) return { text: 'I don\'t see one yet.' }; const calm = a.sport !== 'run' || a.avg_hr <= A.Z.easy[1];
+      return { text: `**${a.name}** on ${A.wday(a.date)}: ${(a.distance_m / 1000).toFixed(1)} km in ${A.hm(a.duration_s / 60)}, average heart rate ${a.avg_hr}. ${calm ? `Well controlled${a.sport === 'run' ? `, under your easy limit of ${A.Z.easy[1]}` : ''}. This is how your base grows.` : 'That is above easy, which fits a hard session. Keep the next one calm.'}` }; }
+    if (has(/route|loop|where/i) && A.D.routes) return { text: 'I have loops from the park for every distance: a flat one, one on roads you know and a new one. Pick a distance on the map.\n\n[Show me the running loops](#route-run)' };
+    if (has(/eat|food|fuel|drink|carb|gel/i)) { const l = next(x => x.fueling && x.duration_min > 75); return { text: l ? `For **${name(l.s)}** ${when(l.d)}: ${l.s.fueling}. Start in the first half hour, and practise with what you will use in the race.` : 'Under 75 minutes you need nothing on the way. Eat normally before and after.' }; }
+    if (has(/race|ready|fit(ness)?\b|marathon|ironman|finish/i)) { const p = A.pmc(), far = Math.max(...A.S.activities.filter(a => a.sport === 'run').map(a => a.distance_m)) / 1000; return { text: `**${A.daysTo(A.SEASON.race.date)} days to go.** Your fitness is ${Math.round(p.cur.ctl)}${p.end ? `, on its way to ${Math.round(p.end.ctl)}` : ''}, and your longest run is ${far.toFixed(1)} km. You are on track: the big weeks come now. On the Race page you can slide your paces and see your finish time.` }; }
+    if (has(/tired|heavy|dead|easier|exhaust|slept|fatigue|legs/i)) { const m = s.sport === 'bike' ? 50 : 40; if (/easy/i.test(s.title)) return { text: `**${name(s)}** ${w} is easy already. Start slowly and stop after 30 minutes if it doesn't get better.` }; return { text: `Then ${w} is an easy day: **${m} minutes**, no intervals. Your HRV and resting heart rate are normal, so this is normal tiredness from training.`, card: card(d, s, easy(s.sport, m), 'An easy day instead') }; }
+    if (has(/why|today|workout|session|what.*(do|train)|plan/i)) return { text: `**${name(s)}** ${w}, ${s.duration_min} minutes. The purpose: ${(s.purpose || 'training').replace(/^./, c => c.toLowerCase())}. ${s.steps?.find(x => x.repeat) ? 'Do the hard parts evenly: the last one as fast as the first.' : 'Keep it easy enough to talk.'}` };
+    return { text: 'In this demo I only have a few ready-made answers. Try:\n\n- I only have 45 minutes\n- It\'s raining\n- My legs are tired\n- How did my last run go?\n- Am I ready for the race?\n\nIn your own setup Claude answers here, in any language, with your real training from Garmin.' };
+  }
+  const chat = async () => { if (!st.chat) { st.chat = (await file('demo/chat.json')).map(m => ({ note: null, card: null, pstate: null, ...m, id: ++st.n, created_at: now(), updated_at: now() })); save(); } return st.chat; };
+  const put = (m, o) => { Object.assign(m, o, { updated_at: now() }); save(); }, add = m => { st.chat.push({ note: null, card: null, pstate: null, text: '', ...m, id: ++st.n, created_at: now(), updated_at: now() }); save(); return st.chat[st.chat.length - 1]; };
+  function reply(me) { const list = st.chat; setTimeout(() => { if (st.chat !== list) return; put(me, { state: 'done' }); const c = add({ role: 'coach', state: 'working', note: 'Looking at your week' }); setTimeout(() => { if (st.chat !== list) return; let a; try { a = answer(me.text); } catch { a = { text: 'Something went wrong in this demo. Try another question.' }; } put(c, { state: 'done', note: null, pstate: a.card ? 'open' : null, ...a }); }, 1500); }, 500); }
+  function apply(m) { setTimeout(() => put(m, { pstate: 'applying', note: 'Changing your plan' }), 500); setTimeout(() => { st.edits.push(...m.card.items.map(i => ({ date: i.date, title: i.before.title, after: i.after }))); put(m, { pstate: 'applied', note: 'In this demo only: there is no real watch.' }); }, 2000); }
+  function plan() { for (const e of st.edits) { const d = window.COACH_DATA.days.find(d => d.date === e.date), i = d ? d.sessions.findIndex(s => s.title === e.title) : -1; if (i >= 0) d.sessions[i] = { status: 'planned', ...e.after }; } } // runs right after data.js
+  if (st.chat) { st.chat = st.chat.filter(m => m.state !== 'working'); for (const m of st.chat) { if (['queued', 'applying'].includes(m.pstate)) m.pstate = 'open'; if (m.role === 'me' && (m.state === 'queued' || m === st.chat[st.chat.length - 1])) reply(m); } } // left in the middle of an answer
+
+  // ---------- a made-up forecast: rain this afternoon and on two other days
+  function weather() {
+    const day_ = i => { const d = new R(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + i); return d.toISOString().slice(0, 10); }, H = new R().getHours(), h = { time: [], temperature_2m: [], precipitation_probability: [], precipitation: [], weather_code: [], wind_speed_10m: [], is_day: [] };
+    for (let i = 0; i < 192; i++) { const D = Math.floor(i / 24), x = i % 24, r = D === 0 ? x > H + 3 && x <= H + 6 ? 75 : 12 : D === 3 && x > 9 && x < 17 ? 95 : D === 5 && (x === 11 || x === 15) ? 60 : D === 1 && x < 11 ? 30 : 5; h.time.push(`${day_(D)}T${p2(x)}:00`); h.temperature_2m.push(+(18 + 4 * Math.sin((x - 9) / 24 * 6.28) - D * .4).toFixed(1)); h.precipitation_probability.push(r); h.precipitation.push(r > 40 ? r / 80 : 0); h.weather_code.push(r > 40 ? 63 : D % 3 === 1 ? 1 : 3); h.wind_speed_10m.push(12 + D * 2); h.is_day.push(x >= 6 && x < 21 ? 1 : 0); }
+    return { current: { temperature_2m: h.temperature_2m[H], apparent_temperature: h.temperature_2m[H] - 1, weather_code: 3, wind_speed_10m: 12, is_day: h.is_day[H] }, hourly: h, daily: { time: [...Array(8)].map((_, i) => day_(i)), temperature_2m_max: [22, 22, 21, 19, 18, 18, 20, 21], temperature_2m_min: [13, 13, 12, 11, 10, 10, 11, 12] } };
+  }
+
+  // ---------- the server
+  async function api(method, p, B) {
+    const u = new URL(p, 'http://x/api/'); p = u.pathname.slice(5); let m;
+    if (p === 'state') return { ...await file('demo/state.json'), moves: st.moves, matches: st.matches, routes: st.routes, courses: st.courses, last_sync: new Date(Date.now() - 24e4).toISOString(), sync_error: null, owner: st.owner, ...(st.owner ? { comments: st.comments } : {}) };
+    if (p === 'health') return file('demo/health.json'); if ((m = p.match(/^activity\/(\d+)/))) return (await file('demo/acts.json'))[m[1]] || { laps: null };
+    if (p === 'login') st.owner = true; if (p === 'logout') st.owner = false; if (['login', 'logout', 'sync'].includes(p)) return { ok: true };
+    if (p === 'comment') { st.comments[B.target] = { ...B, rpe: B.rpe ? +B.rpe : null, pain: B.pain != null ? +B.pain : null, updated_at: now() }; return { ok: true }; }
+    if (p === 'match') { if (B.reset) delete st.matches[B.activity_id]; else st.matches[B.activity_id] = B.session_key; return { ok: true }; }
+    if (p === 'move') { if (B.session_key.startsWith(B.to_date)) delete st.moves[B.session_key]; else st.moves[B.session_key] = B.to_date; return { ok: true, garmin: { ok: true, msg: 'moved' } }; }
+    if (p === 'route') { if (!B.id) delete st.routes[B.key]; else st.routes[B.key] = (await file(`routes-${B.sport}.json`)).routes.find(r => r.id === B.id); return { ok: true, route: st.routes[B.key], garmin: { ok: false, msg: 'Demo: nothing is sent to Garmin.' } }; }
+    if (p === 'course') return { ok: true, course: st.courses[B.id] = { id: ++st.n, name: B.name, state: 'queued', note: null } };
+    if ((m = p.match(/^course\/(\d+)$/))) { const c = Object.values(st.courses).find(c => c.id === +m[1]); if (!c) return null; Object.assign(c, { state: 'done', note: 'watch (not really, this is a demo)' }); return { course: c, online: true }; }
+    if ((m = p.match(/^checkin\/(.+)/))) { if (method !== 'PUT') return st.checkins[m[1]] || {}; st.checkins[m[1]] = { ...B, updated_at: now() }; return { ok: true }; }
+    if (p === 'chat' && method === 'GET') { const since = u.searchParams.get('since') || ''; return { conv: String(st.conv), online: true, messages: (await chat()).filter(m => m.updated_at >= since) }; }
+    if (p === 'chat') { await chat(); const me = add({ role: 'me', text: String(B.text).slice(0, 2000), state: 'queued' }); reply(me); return { ok: true, id: me.id }; }
+    if (p === 'chat/new') { st.chat = []; st.conv++; return { ok: true }; }
+    if ((m = p.match(/^chat\/(\d+)$/))) { const c = (await chat()).find(c => c.id === +m[1]); if (c?.pstate !== 'open') return null; put(c, { pstate: B.do === 'apply' ? 'queued' : 'dismissed' }); if (B.do === 'apply') apply(c); return { ok: true }; }
+    return null;
+  }
+  window.fetch = async (u, o = {}) => {
+    const s = String(u?.url || u), J = (x, c = 200) => new Response(JSON.stringify(x), { status: c, headers: { 'content-type': 'application/json' } });
+    if (s.includes('api.open-meteo.com') || s.startsWith('__wx')) return J(weather());
+    if (!/^api\//.test(s)) return real(u, o);
+    const r = await api(o.method || 'GET', s.slice(4), o.body ? JSON.parse(o.body) : {}); if ((o.method || 'GET') !== 'GET') save(); return r ? J(r) : J({ error: 'Not in this demo' }, 404);
+  };
+
+  // ---------- the label that says what this is
+  addEventListener('DOMContentLoaded', () => {
+    let off = false; try { off = sessionStorage.getItem('demo-label') === '0'; } catch { } if (off) return; const run = sport === 'running', e = document.createElement('aside'); e.id = 'demo'; e.setAttribute('aria-label', 'About this demo');
+    e.innerHTML = `<b title="Alex and all the data are invented. It is always 12 May 2027 here.">Demo, invented data</b><a href="../${run ? 'triathlon' : 'running'}/">See ${run ? 'triathlon' : 'running'}</a><a href="../">About</a><button type="button" aria-label="Hide this label">×</button>`;
+    const c = document.createElement('style'); c.textContent = '#demo{position:fixed;left:12px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:8;display:flex;align-items:center;gap:2px;background:#0b2447;color:#fff;border-radius:22px;padding:0 4px 0 14px;font-size:13px;line-height:1;box-shadow:0 4px 18px rgba(4,18,44,.35)}#demo b{font-weight:600;margin-right:6px}#demo a{color:#bcd7ff;padding:15px 7px;text-decoration:underline;text-underline-offset:3px}#demo button{all:unset;cursor:pointer;width:32px;height:44px;text-align:center;font-size:18px}#demo a:focus-visible,#demo button:focus-visible{outline:2px solid #fff;outline-offset:-4px;border-radius:14px}@media(min-width:960px){#demo{bottom:16px;left:16px;font-size:14px}[data-v=wall] #demo{bottom:auto;top:14px;left:50%;transform:translateX(-50%)}}.has-pop #demo,.dragging #demo{visibility:hidden}@media(max-width:959px){.has-chat #demo{visibility:hidden}}@media print{#demo{display:none}}';
+    document.head.append(c); document.body.append(e); e.querySelector('button').onclick = () => { e.remove(); try { sessionStorage.setItem('demo-label', '0'); } catch { } };
+  });
+  return { plan, answer, state: st };
+})();

@@ -1,0 +1,2 @@
+// Sky on the two separate pages (reports, leaderboard): the same view and sheet.
+(function () { const main = document.querySelector('main'), over = document.querySelector('.over'), sheet = document.createElement('div'); sheet.id = 'sheet'; main.before(sheet); sheet.append(main); over.insertAdjacentHTML('beforeend', '<div class="scape" aria-hidden="true"></div>'); requestAnimationFrame(() => Sky.look(/report/.test(location.pathname) ? 'reports' : 'leaderboard')); })();

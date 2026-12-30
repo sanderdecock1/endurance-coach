@@ -1,0 +1,30 @@
+.ptools { margin: 14px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sheets { display: flex; flex-direction: column; gap: 14px; align-items: center; overflow-x: auto; }
+.sheet { width: 210mm; height: 297mm; background: #fff; color: #000; display: grid; grid-template-rows: 148.5mm 148.5mm; box-shadow: 0 2px 14px rgba(0,0,0,.18); overflow: hidden; font-family: Arial, Helvetica, sans-serif; flex: none; }
+.scol { padding: 7mm 9mm 6mm; overflow: hidden; display: flex; flex-direction: column; }
+.scol + .scol { border-top: 0.4mm dashed #999; }
+.scol .sh { display: flex; justify-content: space-between; align-items: flex-end; gap: 4mm; border-bottom: 0.5mm solid #000; padding-bottom: 1.5mm; }
+.scol .sd { font-size: 9.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #444; }
+.scol .stt { font-size: 17pt; font-weight: 800; line-height: 1.1; margin-top: .5mm; }
+.scol .sf { font-size: 9.5pt; color: #222; text-align: right; line-height: 1.35; white-space: nowrap; }
+.scol .sf b { font-size: 15pt; display: block; }
+.scol .sb { display: grid; grid-template-columns: 1fr 62mm; gap: 6mm; flex: 1; min-height: 0; margin-top: 1.5mm; }
+.scol .sp { font-size: 9.5pt; margin: 0 0 1mm; font-style: italic; }
+.scol table { width: 100%; border-collapse: collapse; font-size: 12pt; }
+.scol td { border-bottom: 0.25mm solid #bbb; padding: 1.5mm 1mm; vertical-align: top; }
+.scol td.q { font-weight: 800; white-space: nowrap; width: 1%; padding-left: 0; font-size: 13.5pt; }
+.scol td.q i { display: inline-block; width: 1.4mm; height: 4.5mm; vertical-align: -0.8mm; margin-right: 1.6mm; border-radius: 0.5mm; }
+.scol td .w { font-weight: 700; } .scol td .t { font-size: 10.5pt; } .scol td .n { font-size: 8.8pt; color: #444; }
+.scol td.r { text-align: right; font-size: 10pt; font-weight: 700; color: #222; width: 16mm; }
+.scol .side { display: flex; flex-direction: column; gap: 2.5mm; min-height: 0; }
+.scol .sn { font-size: 9.5pt; border: 0.3mm solid #999; border-radius: 1.5mm; padding: 1.8mm 2mm; }
+.scol .gl { font-size: 8.3pt; line-height: 1.28; }
+.scol .gl > b { font-size: 9.5pt; display: block; border-bottom: 0.3mm solid #000; padding-bottom: .8mm; }
+.scol .gl div { margin-top: 1.2mm; } .scol .gl div b { font-size: 8.8pt; }
+.scol .sfoot { margin-top: auto; font-size: 7.5pt; color: #666; }
+.scol.blank{background:repeating-linear-gradient(45deg,#fafafa,#fafafa 3mm,#f2f2f2 3mm,#f2f2f2 6mm)}
+.printing .hero{display:none}
+@page{size:A4 portrait;margin:0}
+@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}.printing{background:#fff}.printing nav.tabs,.printing .ptools,.printing .toast{display:none!important}.printing main{max-width:none;padding:0;margin:0}.printing .sheets{gap:0;display:block}.printing .sheet{box-shadow:none;break-after:page}}
+.sheet{line-height:1.4}
+@media print{body.printing{padding:0}.printing .sheets .sheet:last-child{break-after:auto}}

@@ -1,0 +1,13 @@
+// Sky in the app: the view above every page, and the settings of this device.
+(function () {
+  const FX = window.FX, A = window.App, V = window.Views, Sky = window.Sky, { esc } = A;
+  // the page is one sheet that slides over the lake
+  const main = document.getElementById('main'), sheet = document.createElement('div'); sheet.id = 'sheet'; main.before(sheet); sheet.append(main);
+  const scape = '<div class="scape" aria-hidden="true"></div>'; for (const k of ['load', 'race', 'more', 'checkin', 'moves']) FX.views[k] = (arg, r) => ({ hero: r.hero + scape });
+  { const old = FX.views.more; FX.views.more = (arg, r) => ({ ...old(arg, r), main: r.main + '<p class="key credit">The view is the real one from the lake at Thun, made from the official Swiss height model (one point every 10 metres) and aerial photos. Heights are drawn 1.75 times taller, so the peaks also stand out on a small screen. Snow, light and water follow the season and the time of day; they are not a live image. Source: Federal Office of Topography swisstopo.</p>' }); }
+  // a device that asks for less motion gets none, unless this is switched on here
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { const old = FX.views.more; FX.views.more = (arg, r) => { const o = old(arg, r), on = localStorage.motion === '1'; return { ...o, main: o.main.replace('<ul class="links set">', `<ul class="links set"><li><button type="button" class="mo" role="switch" aria-checked="${on}" data-mo><div>Motion<span>This device asks for less movement. Turn it on to see everything move.</span></div><b>${on ? 'On' : 'Off'}</b></button></li>`) }; }; document.addEventListener('click', e => { if (!e.target.closest('[data-mo]')) return; localStorage.motion = localStorage.motion === '1' ? '0' : '1'; location.reload(); }); }
+  // light mode: on by itself on a slow device, and always the owner's choice
+  { const old = FX.views.more; FX.views.more = (arg, r) => { const o = old(arg, r), on = Sky.lite, own = !on || localStorage.lite; return { ...o, main: o.main.replace('<ul class="links set">', `<ul class="links set"><li><button type="button" class="mo" role="switch" aria-checked="${on}" data-lite><div>Light mode<span>${own ? 'For a slow tablet or phone: less movement in the view.' : 'On by itself, because this device is slow. Turn it off to see everything move.'}</span></div><b>${on ? 'On' : 'Off'}</b></button></li>`) }; }; document.addEventListener('click', e => { if (!e.target.closest('[data-lite]')) return; localStorage.lite = Sky.lite ? '0' : '1'; location.reload(); }); }
+  FX.onRoute.push(v => { if (!['road', 'print'].includes(v)) requestAnimationFrame(() => Sky.look(v)); });
+})();
