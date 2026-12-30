@@ -14,11 +14,12 @@
   const I = { x: '<path d="M18 6 6 18M6 6l12 12"/>', send: '<path d="M12 5v14M6 11l6-6 6 6"/>', new: '<path d="M12 5v14M5 12h14"/>', down: '<path d="M12 5v14M18 13l-6 6-6-6"/>', ok: '<path d="m5 12 5 5L20 7"/>' }, ic = n => `<svg class="cic" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
   const ASK = ['It\'s raining. What can I do indoors instead?', 'I only have 45 minutes today', 'How did my last run go?'];
 
-  const F = document.createElement('button'); F.id = 'cbtn'; F.type = 'button'; F.setAttribute('aria-haspopup', 'dialog'); F.innerHTML = FACE + '<i class="c-dot" hidden></i>';
+  const F = document.createElement('button'); F.id = 'cbtn'; F.type = 'button'; F.setAttribute('aria-haspopup', 'dialog'); F.innerHTML = FACE + '<i class="c-dot" hidden></i><span class="cl" aria-hidden="true">Coach</span>';
   const W = document.createElement('section'); W.id = 'chat'; W.hidden = true; W.setAttribute('role', 'dialog'); W.setAttribute('aria-labelledby', 'chat-t'); W.tabIndex = -1;
   W.innerHTML = `<header><span class="c-av">${FACE}</span><div class="c-who"><h2 id="chat-t">${NAME}</h2><p id="chat-s" aria-live="polite"></p></div><button type="button" class="c-ib" data-c="new" aria-label="New conversation" title="New conversation">${ic('new')}</button><button type="button" class="c-ib" data-c="close" aria-label="Close the chat">${ic('x')}</button></header>
 <div class="c-log" tabindex="0" aria-label="Messages"><div class="c-in" role="log"></div></div><form class="c-say" novalidate><label class="sr" for="chat-i">Message to ${NAME}</label><textarea id="chat-i" rows="1" maxlength="2000" placeholder="Message ${NAME}" enterkeyhint="send"></textarea><button type="submit" class="c-go" aria-label="Send">${ic('send')}</button><p class="c-err" role="alert"></p></form>`;
-  body.append(F, W);
+  // on a phone the coach is in the menu, in the middle; on a bigger screen a round button in the corner
+  const bar = document.querySelector('nav.tabs'), place = () => { if (phone() !== (F.parentNode === bar)) phone() ? bar.insertBefore(F, bar.querySelectorAll('a')[2]) : body.append(F); }; body.append(F, W); place(); addEventListener('resize', place);
 
   let open = false, conv = null, since = '', timer = 0, online = true, failed = false, stale = false, happy = 0, stop = 0, held = [], drafts = 0; const M = new Map(), log = $('.c-log'), box = $('.c-in'), input = $('#chat-i'), form = $('form');
   const last = () => [...M.values()].at(-1), busy = () => [...M.values()].some(m => m.state === 'queued' || m.state === 'working' || ['queued', 'applying'].includes(m.pstate));
@@ -88,7 +89,7 @@
   function fit() { const v = visualViewport; if (!open || !v) return; if (phone()) { W.style.height = v.height + 'px'; W.style.top = v.offsetTop + 'px'; } else W.style.height = W.style.top = ''; if (stop) log.scrollTop = log.scrollHeight; }
   visualViewport?.addEventListener('resize', () => { const low = log.scrollHeight - log.scrollTop - log.clientHeight < 90; fit(); if (low) log.scrollTop = log.scrollHeight; }); visualViewport?.addEventListener('scroll', fit);
 
-  F.addEventListener('click', () => open ? close() : show()); document.addEventListener('click', e => { if (e.target.closest('.wco')) open ? close() : show(); }); window.FX.onRoute.push(v => { if (v === 'wall') pull(); paint(); });
+  F.addEventListener('click', () => open ? close() : show()); document.addEventListener('click', e => { if (e.target.closest('.wco,[data-coach]')) open ? close() : show(); }); window.FX.onRoute.push(v => { if (v === 'wall') pull(); paint(); });
   W.addEventListener('click', async e => {
     const t = e.target.closest('[data-c]'); if (!t) return; e.stopPropagation(); const c = t.dataset.c;
     if (c === 'close') return close(); if (c === 'ask') return send(t.textContent); if (c === 'go') { const to = t.dataset.to; return close(() => { location.hash = to; }); } if (c === 'show') { const to = t.dataset.to; return close(() => { location.hash = to; stale = false; setTimeout(() => location.reload(), 50); }); }

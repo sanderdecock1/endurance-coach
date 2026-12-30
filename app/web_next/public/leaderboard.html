@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b1622"><meta name="robots" content="noindex"><title>Leaderboard</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" media="screen" href="sky.css"></head>
+<meta name="theme-color" content="#0b1622"><meta name="robots" content="noindex"><title>Leaderboard</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" media="screen" href="sky.css"><link rel="stylesheet" media="screen" href="sky-phone.css"></head>
 <body data-v="more"><div class="hero"><header class="over"><div class="bar"><a class="c" href="index.html">Coach</a></div><p class="kick">Best times per distance</p><h1>Leaderboard</h1></header></div>
 <main id="app"></main>
-<nav class="tabs" aria-label="Pages"><a href="index.html#today">Today</a><a href="index.html#week">Week</a><a href="index.html#load">Progress</a><a href="index.html#race">Race</a><a href="index.html#more" aria-current="page">More</a></nav>
+<nav class="tabs" aria-label="Pages"><a href="index.html#today">Home</a><a href="index.html#load">Progress</a><a href="index.html#race">Race</a><a href="index.html#more" aria-current="page">More</a></nav>
 <script src="leaderboard.js"></script><script>
 {
   const L = window.LEADERBOARD || { distances: [], athletes: [] }, app = document.getElementById('app'), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

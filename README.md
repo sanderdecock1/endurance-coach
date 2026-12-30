@@ -25,7 +25,9 @@ Rain? Tired legs? Only 40 minutes? Ask. The coach suggests another workout, and 
 ## The dashboard
 For the wall, your desk, a tablet and your phone. New activities appear within about 5 minutes, and by default only you can open it, with a PIN.
 
-**Everything on one page.** Put it on a tablet or a monitor and leave it on. The bigger the screen, the more it shows: here with next week, the charts and every step of today's workout.
+There are four pages: **Home**, **Progress**, **Race** and **More**.
+
+**Home shows everything at a glance.** Put it on a tablet or a monitor and leave it on. The bigger the screen, the more it shows: here with next week, the charts and every step of today's workout.
 
 ![The wall dashboard on a big monitor](docs/wall-large.webp)
 
@@ -63,15 +65,19 @@ Tell your coach which race you train for, from a 5 km to a marathon. Swimming an
 
 | | |
 |---|---|
-| ![A workout, step by step](docs/workout.webp) | ![Progress towards race day](docs/progress.webp) |
-| **Workouts** step by step, next to what you really did | **Progress**: the season and your longest sessions so far |
+| ![A workout, step by step](docs/workout.webp) | ![The way to race day](docs/progress.webp) |
+| **Workouts** step by step, next to what you really did | **The way there**: the season and your longest sessions so far |
 | ![The race simulator](docs/race.webp) | ![Fitness, fatigue and form](docs/fitness.webp) |
 | **Race day**: slide your paces and see your finish time | **Fitness**: fitness, fatigue and form, and where the plan takes them |
 
+### On your phone
+Home becomes one day on one screen: your workout with its main target, your body, the weather, your food and tomorrow. Swipe for another day, or open the whole week. Your coach is in the middle of the menu.
+
 <p>
-<img src="docs/phone-today.webp" width="32%" alt="Today on a phone">
-<img src="docs/phone-routes.webp" width="32%" alt="Routes on a phone">
-<img src="docs/phone-strength.webp" width="32%" alt="A strength exercise on a phone">
+<img src="docs/phone-today.webp" width="24%" alt="Home on a phone: today's workout, your body, the weather and what comes next">
+<img src="docs/phone-week.webp" width="24%" alt="The week on a phone">
+<img src="docs/phone-routes.webp" width="24%" alt="Routes on a phone">
+<img src="docs/phone-strength.webp" width="24%" alt="A strength exercise on a phone">
 </p>
 
 Also inside: weather with the best hour for your run, swim sheets to print, and a leaderboard for you and your friends.
