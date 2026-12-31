@@ -49,7 +49,8 @@ const brief = ({ key, title, start, min, load, rpe, result, skipped, done }) => 
 export async function week(env, date, planning = false, daily = false) {
   const { T, ex, mon, now } = await look(env, date); needSeason(T);
   const c = daily ? { ...weekContext(T, ex, mon, now, false), did: ex.activities.filter(a => a.date >= mon && a.date <= plus(mon, 6)) } : planning ? weekContext(T, ex, mon, now, true) : weekFacts(T, ex, mon, now);
-  const team = teamWeek(T, mon); return Object.fromEntries([...(team.length ? ["team"] : []), ...PICK, ...(daily ? ["until", "growing", "did"] : []), ...(planning || daily ? ["can_change_from", "tests_this_week", "new_block", "next_week_starts_block", "questions_asked", "last_loads", "logged_activity_ids", "approved_week"] : ["did"])].map(k => [k, k === "team" ? team : c[k]]));
+  const garmin = planning || daily ? await fitness(env).catch(e => ({ missing: e.message })) : null;   // planning goes on without it
+  const team = teamWeek(T, mon); return { ...Object.fromEntries([...(team.length ? ["team"] : []), ...PICK, ...(daily ? ["until", "growing", "did"] : []), ...(planning || daily ? ["can_change_from", "tests_this_week", "new_block", "next_week_starts_block", "questions_asked", "last_loads", "logged_activity_ids", "approved_week"] : ["did"])].map(k => [k, k === "team" ? team : c[k]])), ...(garmin ? { garmin_fitness: garmin } : {}) };
 }
 /** Garmin's own numbers beside the model, asked when they are needed */
 export async function fitness(env) { if (!(await garminOn(env))) throw new Refused("Garmin is not connected yet."); return I.fitness(env, await zone(env)); }

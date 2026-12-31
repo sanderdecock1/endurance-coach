@@ -2,7 +2,7 @@
 
 Best on Sunday evening. It looks back on the week and makes the next one.
 
-1. `status`, `week` for this week and `week` with `planning: true` for next week. `activities` and `activity` for the key sessions, `garmin_fitness` for load focus, predicted times and running tolerance, and `health` for the last four weeks.
+1. `status`, `week` for this week and `week` with `planning: true` for next week. `activities` and `activity` for the key sessions, `garmin_fitness` (also part of `week` with `planning` or `daily`) for load focus, predicted times and running tolerance, and `health` for the last four weeks.
 2. Put the load of new activities in the model: `save_loads`, or `loads` in the proposal.
    Team trainings and matches (`status.team`) are in the model already: only correct them with `save_team`, never with `save_loads`.
 3. Ask how the week was, unless the form is filled in already: overall, sleep and motivation (1 to 5), pain (0 to 10), hours next week, anything special. Save it with `save_checkin`, for the week that is ending. Without a form the load can't go up.
@@ -31,7 +31,7 @@ Use the thresholds of that date. Each activity once.
 ## The daily planning, without the athlete (`plan_week`)
 Only in the scheduled daily task, and only when `athlete.auto_plan` is true. Every day the plan reaches one day further: from tomorrow up to the same weekday of next week. Nobody can answer, so the rules are stricter than in a conversation.
 
-1. `status`, `garmin_fitness`, then `week` with `daily: true` for this week and for the week in which today + 7 falls. `activity` for what was done since yesterday, `health` when recovery looks off. Garmin's numbers can be a reason to do less, never to go over `limits`. `did` is what was done, `until` the last day you may fill in that week.
+1. `status`, then `week` with `daily: true` for this week and for the week in which today + 7 falls. It has `garmin_fitness` in it. `activity` for what was done since yesterday, `health` when recovery looks off. Garmin's numbers can be a reason to do less, never to go over `limits`. `did` is what was done, `until` the last day you may fill in that week.
 2. Put new activities (`not_in_load`) in the model with `save_loads`. Not the team sessions, they are in it already.
 3. **This week first.** Look at what was done, missed or done on another day, recovery, pain, notes, and team trainings and matches. Change a planned session only when one of these gives a reason. Most days nothing changes, and then you don't call `plan_week` for this week. Never repeat a missed session on top of the others, and never plan a second time what was already done early. Leave alone what the athlete asked for or moved.
 4. **Then the new day.** Give the next week with `plan_week`: `keep` for every session that is there, the new day filled in, and the days after `until` with an empty list. They stay open; they are not rest days. Is an earlier day still open (a run was missed), fill that in too. A rest day is a good answer: an empty list, and `until` moves on.
