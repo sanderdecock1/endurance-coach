@@ -18,7 +18,6 @@ REPO = Path(__file__).resolve().parent; HOME = Path.home(); ROOT = HOME / ".trai
 # A fixed version of the Garmin tool, so an update of somebody else's project never lands on your computer by itself.
 GARMIN = "git+https://github.com/Taxuspt/garmin_mcp@a2ca5fcac34524b83814fe2fcf3d479f8a75983f"
 CURL = "curl_cffi==0.15.0"   # its network part, which it takes at the newest version by itself: 0.18.0 often could not find Garmin
-SIGNIN = "garminconnect==0.3.20"   # newer than the one in the Garmin tool: its sign-in is refused less often
 PROFILE = {"GARMIN_TOOL_PROFILE": "health,activities,workouts,training", "GARMIN_DISABLED_TOOLS": "delete_activity,delete_course,upload_course,delete_weigh_ins,create_manual_activity"}
 CODE = ("tools", "web", "web_next"); KEEP = {"wrangler.toml", "ntfy_topic.txt", "workers_subdomain.txt"}   # made on this computer, never replaced
 WIN = os.name == "nt"
@@ -130,6 +129,7 @@ def save(name, text):
     if not WIN: f.chmod(0o600)
     print("Saved. Go back to Claude Code and say: done"); return 0
 def garmin_login(*a):
+    if not garmin_exe() and shutil.which("uv"): return subprocess.run([shutil.which("uv"), "tool", "run", "--python", "3.12", "--from", GARMIN, "--with", CURL, "garmin-mcp-auth", *a]).returncode   # the coach in the cloud: used once, nothing is installed
     exe = Path(garmin_exe() or "garmin-mcp"); return subprocess.run([str(exe.with_name("garmin-mcp-auth" + exe.suffix)), *a]).returncode
 def step(name):
     if name == "login":
@@ -140,11 +140,11 @@ def step(name):
         print("One more Garmin sign-in, only for your online dashboard. It needs its own, or the two would push each other out.\n"); (ROOT / "secrets/garmin_server").mkdir(parents=True, exist_ok=True)
         rc = garmin_login("--token-path", str(ROOT / "secrets/garmin_server"), "--force-reauth"); print("Go back to Claude Code and say: done" if not rc else "That did not work, try again."); return rc
     if name == "garmin-cloud":   # the coach in the cloud: the sign-in goes straight from this computer into the vault of your own Cloudflare
-        npx, uv = shutil.which("npx"), shutil.which("uv")
-        if not npx or not uv: print(("Node.js (https://nodejs.org/)" if not npx else "uv (https://docs.astral.sh/uv/)") + " is missing. Install it and try again."); return 1
+        npx = shutil.which("npx")
+        if not npx or not (garmin_exe() or shutil.which("uv")): print(("Node.js (https://nodejs.org/)" if not npx else "uv (https://docs.astral.sh/uv/)") + " is missing. Install it and try again."); return 1
         with tempfile.TemporaryDirectory() as d:
             print("1 of 2. Sign in to Garmin Connect. Your password goes to Garmin only.\n")
-            if subprocess.run([uv, "run", "--no-project", "--python", "3.12", "--with", SIGNIN, "--with", CURL, "python", str(REPO / "app/tools/garmin_signin.py"), d]).returncode: print("That did not work. Wait a while before you try again: Garmin counts the tries."); return 1
+            if garmin_login("--token-path", d, "--force-reauth"): print("That did not work, try again."); return 1
             t = json.loads((Path(d) / "garmin_tokens.json").read_text(encoding="utf-8")); seed = json.dumps({k: t[k] for k in ("di_token", "di_refresh_token", "di_client_id")})
             print("\n2 of 2. A browser opens for Cloudflare. Sign in and allow it.\n")
             if subprocess.run([npx, "--yes", "wrangler@4", "login"], cwd=d).returncode or subprocess.run([npx, "--yes", "wrangler@4", "secret", "put", "GARMIN_TOKENS_SEED", "--name", "coach"], cwd=d, input=seed, text=True).returncode: print("Cloudflare did not take it. Try again."); return 1
