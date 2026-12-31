@@ -17,6 +17,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent; HOME = Path.home(); ROOT = HOME / ".training"; SKILL = HOME / ".claude/skills/adaptive-endurance-coach"; MARK = ROOT / ".endurance-coach.json"
 # A fixed version of the Garmin tool, so an update of somebody else's project never lands on your computer by itself.
 GARMIN = "git+https://github.com/Taxuspt/garmin_mcp@a2ca5fcac34524b83814fe2fcf3d479f8a75983f"
+CURL = "curl_cffi==0.15.0"   # its network part, which it takes at the newest version by itself: 0.18.0 often could not find Garmin
 PROFILE = {"GARMIN_TOOL_PROFILE": "health,activities,workouts,training", "GARMIN_DISABLED_TOOLS": "delete_activity,delete_course,upload_course,delete_weigh_ins,create_manual_activity"}
 CODE = ("tools", "web", "web_next"); KEEP = {"wrangler.toml", "ntfy_topic.txt", "workers_subdomain.txt"}   # made on this computer, never replaced
 WIN = os.name == "nt"
@@ -62,7 +63,7 @@ def install(force):
     # 1 the Garmin tool
     if garmin_exe(): print("ok   Garmin tool is there")
     else:
-        print("...  installing the Garmin tool (a minute or so)"); r = run("uv", "tool", "install", "--python", "3.12", GARMIN)
+        print("...  installing the Garmin tool (a minute or so)"); r = run("uv", "tool", "install", "--python", "3.12", "--with", CURL, GARMIN)
         if r.returncode or not garmin_exe(): print(r.stderr[-1500:]); print("FAIL the Garmin tool did not install"); return 1
         print("ok   Garmin tool installed")
     # 2 tell Claude Code about it
@@ -128,7 +129,7 @@ def save(name, text):
     if not WIN: f.chmod(0o600)
     print("Saved. Go back to Claude Code and say: done"); return 0
 def garmin_login(*a):
-    if not garmin_exe() and shutil.which("uv"): return subprocess.run([shutil.which("uv"), "tool", "run", "--python", "3.12", "--from", GARMIN, "garmin-mcp-auth", *a]).returncode   # the coach in the cloud: used once, nothing is installed
+    if not garmin_exe() and shutil.which("uv"): return subprocess.run([shutil.which("uv"), "tool", "run", "--python", "3.12", "--from", GARMIN, "--with", CURL, "garmin-mcp-auth", *a]).returncode   # the coach in the cloud: used once, nothing is installed
     exe = Path(garmin_exe() or "garmin-mcp"); return subprocess.run([str(exe.with_name("garmin-mcp-auth" + exe.suffix)), *a]).returncode
 def step(name):
     if name == "login":
