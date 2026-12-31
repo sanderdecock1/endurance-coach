@@ -16,6 +16,7 @@ import { cloud, foreign, who } from "./access.js";
 import { mcp } from "./mcp.js";
 import { ready, tidy, whilePlanIsQuiet } from "./coach.js";
 import { loadState, localNow, readDoc } from "./docs.js";
+import { shareSettings, shared } from "./share.js";
 import { SETUP_PAGE, dataJs, pmcJs, seasonJs } from "./page.js";
 
 // Both come from wrangler.toml [vars], which tools/deploy_web.sh fills in from config.json
@@ -373,17 +374,25 @@ const PIN_PAGE = `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta nam
 
 // The coach in the cloud: behind the login of Cloudflare, with the plan in the database and the connector for Claude.
 let drills = null;
+const swimDrills = async (env, url) => drills ??= await (await env.ASSETS.fetch(new Request(new URL("/coach/swim_drills.json", url)))).json(), value = t => JSON.parse(t.slice(t.indexOf("=") + 1, t.lastIndexOf(";")));
+/** what the shared homepage is made of (share.js leaves out what is private). The request has no login, so /api gives only what everybody may see */
+function forShare(env, url) {
+  let T; const load = () => T ??= loadState(env), ask = async p => (await api(new Request(new URL(p, url.origin)), env, new URL(p, url.origin))).json();
+  return { today: localDate, season: async () => value(seasonJs(await load())), pmc: async () => value(pmcJs(await load(), localDate())), data: async () => value(dataJs(await load(), await swimDrills(env, url), localNow(TZ))), state: () => ask("/api/state"), health: () => ask("/api/health?days=60") };
+}
 async function inCloud(req, env, url) {
+  if (url.pathname.startsWith("/s/")) { try { await settings(env); return await shared(req, env, url, forShare(env, url)); } catch (e) { console.error("share", e.stack); return new Response("Something went wrong. Try again in a minute.", { status: 500 }); } }
   const code = await who(req, env), p = url.pathname; if (code !== 200) return p === "/mcp" || p.startsWith("/api/") ? json({ error: code === 403 ? "This coach belongs to somebody else" : "Sign in first" }, code) : new Response(code === 403 ? "This coach belongs to somebody else." : "Sign in first.", { status: code, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
   if (foreign(req, url)) return json({ error: "Not from here" }, 403);
-  const script = t => new Response(t, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" } }), asset = q => env.ASSETS.fetch(new Request(new URL(q, url)));
+  const script = t => new Response(t, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" } });
   try {
     if (p === "/mcp") return await mcp(req, env);
     await settings(env);
+    if (p === "/api/share") return await shareSettings(req, env, url);
     if (p.startsWith("/api/")) return p === "/api/move" && req.method === "PUT" ? await whilePlanIsQuiet(env, () => api(req, env, url)) : await api(req, env, url);
     if (p === "/" || p === "/index.html") { if (ready(await loadState(env, [])).length) return new Response(SETUP_PAGE, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }); return env.ASSETS.fetch(req); }
     if (p === "/reports.js") return script(`window.REPORTS = ${((await kvGet(env, "reports")) || "[]").replace(/</g, "\\u003c")};\n`);
-    if (p === "/data.js") { drills ??= await (await asset("/coach/swim_drills.json")).json(); return script(dataJs(await loadState(env, []), drills, localNow(TZ))); }
+    if (p === "/data.js") return script(dataJs(await loadState(env, []), await swimDrills(env, url), localNow(TZ)));
     if (p === "/pmc.js") return script(pmcJs(await loadState(env, []), localDate()));
     if (p === "/season.js") return script(seasonJs(await loadState(env)));
     return env.ASSETS.fetch(req);

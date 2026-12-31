@@ -26,5 +26,10 @@ Claude proposes, the rules check it, you say yes, the workouts go to Garmin, the
 
 Planning without asking works with a scheduled task in Claude that runs every evening and uses `plan_week`: it looks at the last days, changes the coming days when there is a reason, and plans one day further, so there is always a plan for seven days ahead. Days after that stay open. It stays off until you ask your coach to switch it on (`auto_plan`). Fill in the check-in form on Sunday: without it the load does not go up.
 
+## Sharing the homepage
+The share button (next to the clock, on a phone at the top, and under More) makes a link `/s/<secret>/` that shows only the homepage, without a login. There is one link at a time; *Stop sharing* closes it, and a next one gets another secret.
+- `share.js` names every field that goes out. Not in it: notes, pain, reports, food, weight, names of Garmin activities, routes, and the exact place (rounded to half a degree, for the weather). Heart rate, HRV, sleep and readiness only when that is ticked. The titles and targets of workouts are visible.
+- To let it work, add a second self-hosted application in Zero Trust for `coach.<name>.workers.dev` with path `s/*` and one policy, *Bypass* for everyone. Only that path: the rest keeps the login, and the Worker checks that again.
+
 ## Not in the cloud version
 Zwift files, route loops, the 3D exercises and the chat on the dashboard itself. They stay in the local setup.

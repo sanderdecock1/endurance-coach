@@ -28,7 +28,7 @@ window.Views = (function () {
   const SHORT = { hrv_weekly: 'HRV', rhr: 'Resting heart', sleep_s: 'Sleep', readiness: 'Readiness' };
   // what matters today, in words: the heading, one line under it, and what asks for attention. Used by the big screen and the phone page
   function brief() {
-    const t = todayISO(), d = A.planBy[t], ses = d?.sessions || [], sig = B.signals(S.health, t), rec = B.recovery(sig), sg = A.sugg(monday(t)), W = weeks();
+    const t = todayISO(), d = A.planBy[t], ses = d?.sessions || [], sig = B.signals(S.health, t), rec = D.shared && !D.shared.body ? { level: 'private', flags: [], text: '' } : B.recovery(sig), sg = A.sugg(monday(t)), W = weeks();
     let next = null; for (let i = 1; i < 15 && !next; i++) { const x = addDays(t, i), s = (A.planBy[x]?.sessions || [])[0] || A.sugg(monday(x))?.items.find(q => !q.a && q.date === x); if (!s && A.team(x)[0]) next = `${A.team(x)[0].o.title} on ${i < 7 ? wday(x) : short(x)}`; if (s) next = `${s.steps ? title(s) : s.title} on ${i < 7 ? wday(x) : short(x)}`; }
     const br = B.brief({ today: t, sessions: ses, doneKeys: new Set(Object.keys(A.MX.byKey)), extras: [...(A.MX.extra[t] || []), ...A.team(t).filter(q => q.a)], isPlanDay: !!d, rec, next, sugg: sg, title }), dow = A.dt(t).getDay(), ci = S.checkins[A.checkinWeek()], call = [];
     const eve = A.team(t).find(q => !q.a)?.o; if (eve) { if (ses.some(s => !A.MX.byKey[s.key])) br.lead += ` Also today: ${eve.title}${eve.start ? ` at ${eve.start}` : ''}.`; else Object.assign(br, { head: eve.title, lead: `${[eve.start && `At ${eve.start}`, eve.place].filter(Boolean).join(', ') || 'Today'}. ${rec.level === 'low' ? 'Your recovery is low, so listen to your body.' : 'Warm up well.'}`, tone: 'good' }); }
@@ -36,6 +36,7 @@ window.Views = (function () {
     if (S.owner && (dow === 0 || dow === 1) && !ci?.updated_at) call.push({ h: dow === 0 ? 'It\'s Sunday: how was your week?' : 'You haven\'t done last week\'s check-in', go: '#checkin' });
     for (const n of nudge) call.push({ h: n.head, go: '#tips' });
     if (lately) call.push({ h: `Add a note about ${lately.date === t ? 'today' : 'yesterday'}`, go: lk(lately.date, null, lately) });
+    if (D.shared) call.length = nudge.length = 0; // what needs attention is between the athlete and the coach
     return { ...br, sig, rec, call, nudge };
   }
   const sigs = sig => `<div class="sig">${sig.map(g => { const F = v => g.k === 'sleep_s' ? v.toFixed(1) : Math.round(v); return `<a href="#load-body"><span class="n">${SHORT[g.k] || esc(g.name)}</span><b>${g.text}<small>${g.unit}</small></b>${gauge(g)}<span class="st ${g.st}">${esc(g.word)}</span>${g.lo !== undefined ? `<span class="nr">normal ${F(g.lo)} to ${F(g.hi)}</span>` : ''}</a>`; }).join('')}</div>`;

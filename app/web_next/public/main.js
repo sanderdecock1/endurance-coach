@@ -50,7 +50,7 @@
   // A workout is not a page: it opens on top of the page you are on (its "base"), and closing it brings you back to the same spot.
   // Home is one page with two faces: the big screen (wall) and the phone (today). A week is a panel too.
   const home = () => ({ v: window.Wall.big() ? 'wall' : 'today' });
-  const parse = h => { const m = (h ?? location.hash).match(/^#(today|wall|day|week|race|road|load|checkin|moves|move|more|info|print|weather|route|tips)(?:-(.+))?$/) || [, 'today']; if (m[1] === 'today' || m[1] === 'wall') return home(); if (m[1] === 'tips') return { v: 'move', arg: 'tips' }; if (m[1] === 'weather') return { v: 'move', arg: 'weather' }; if (m[1] === 'route') return { v: 'move', arg: 'route-' + (m[2] || 'run') }; return m[1] === 'day' && !m[2] ? { v: 'day', arg: todayISO() } : { v: m[1] === 'info' ? 'more' : m[1], arg: m[2] }; };
+  const parse = h => { if (A.D.shared) return home(); /* the shared link has this one page */ const m = (h ?? location.hash).match(/^#(today|wall|day|week|race|road|load|checkin|moves|move|more|info|print|weather|route|tips)(?:-(.+))?$/) || [, 'today']; if (m[1] === 'today' || m[1] === 'wall') return home(); if (m[1] === 'tips') return { v: 'move', arg: 'tips' }; if (m[1] === 'weather') return { v: 'move', arg: 'weather' }; if (m[1] === 'route') return { v: 'move', arg: 'route-' + (m[2] || 'run') }; return m[1] === 'day' && !m[2] ? { v: 'day', arg: todayISO() } : { v: m[1] === 'info' ? 'more' : m[1], arg: m[2] }; };
   const P = $('#pop'), scrim = $('#scrim'), hashOf = c => '#' + (c.v === 'wall' ? 'today' : c.v) + (c.arg ? '-' + c.arg : ''), spot = {}; let from = null;
   function draw() {
     page = V[cur.v](cur.arg); W = V.weeks(); N = W.length; body.dataset.v = cur.v; body.classList.toggle('scene', !!page.scene); body.classList.toggle('printing', cur.v === 'print');
@@ -73,7 +73,7 @@
     if (b.v === 'week' || b.v === 'day') b = home(); // an address remembered from before weeks were panels
     const changed = b.v !== cur.v || b.arg !== cur.arg, y = scrollY; if (changed || keep) { land(); if (cur.v) pos[hashOf(cur)] = y; if (b.v === 'road' && cur.v !== 'road') { U = wx(todayISO()); whole = true; } cur = b;
       document.querySelectorAll('nav.tabs a').forEach((a, i) => i === TAB[b.v] ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); draw(); scrollTo(0, !changed ? y : fwd ? 0 : pos[hashOf(cur)] || 0); }
-    fwd = false; document.title = np ? np.arg === 'weather' ? 'Weather' : np.arg.startsWith('route-') ? 'Routes' : np.arg === 'tips' ? 'Good to know' : np.mv ? 'Exercise' : np.wk ? 'Week' : 'Workout' : NAME[b.v] || 'Coach'; const fresh = !np || np.arg !== pop?.arg || !!np.mv !== !!pop?.mv || !!np.wk !== !!pop?.wk; if (np) np.shown = !!pop; pop = np; drawPop(fresh);
+    fwd = false; document.title = np ? np.arg === 'weather' ? 'Weather' : np.arg.startsWith('route-') ? 'Routes' : np.arg === 'tips' ? 'Good to know' : np.mv ? 'Exercise' : np.wk ? 'Week' : 'Workout' : A.D.shared && A.D.athlete?.name ? `${A.D.athlete.name}'s training` : NAME[b.v] || 'Coach'; const fresh = !np || np.arg !== pop?.arg || !!np.mv !== !!pop?.mv || !!np.wk !== !!pop?.wk; if (np) np.shown = !!pop; pop = np; drawPop(fresh);
     if (A.justMoved) { const k = `.ws[data-key="${CSS.escape(A.justMoved)}"]`, e = $('#pop ' + k) || $(k); if (e) { e.classList.add('just'); if (keyed) e.focus(); } A.justMoved = null; keyed = false; }
     if (pop && S.live) { const d = pop.iso, ids = S.activities.filter(a => a.date === d && S.laps[a.id] === undefined).map(a => a.id); if (ids.length) { await Promise.all(ids.map(A.lapsFor)); if (my === seq && !typing()) drawPop(false); } }
   }
@@ -84,6 +84,7 @@
   addEventListener('resize', () => { if (page && (cur.v === 'wall' || cur.v === 'today') && home().v !== cur.v && !typing()) { rw = innerWidth; return route(true); } if (innerWidth === rw) return; rw = innerWidth; if (!page) return; page.after && cur.v !== 'checkin' && page.after(); if (pop && !typing()) drawPop(false); if (cur.v === 'road') { strip(); if (!scene) flat(); } else if (page.scene && !scene) flat(); measure(); });
 
   // ---------- clicks and forms
+  if (A.D.shared) { body.classList.add('shared'); addEventListener('click', e => { if (e.target.closest?.('a[href^="#"],.ws,.wk')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); }
   async function sync(btns) { btns.forEach(b => { b.disabled = true; b.classList.add('spin'); }); let bad = null; try { await A.send('POST', 'sync'); } catch (e) { bad = e.message; } S.laps = {}; await A.load(true); if (bad) S.sync_error = bad; route(true); A.toast(bad ? 'Garmin sync didn\'t work' : 'Garmin is up to date', { sub: bad || '' }); }
   document.addEventListener('click', async e => {
     const t = e.target; if (t.closest('[data-close]')) return close(); const inp = pop && t.closest(pop.wk ? '#pop a[href^="#week-"]' : pop.mv ? '#pop a[href^="#move-"]' : '#pop a[href^="#day-"]'); if (inp) { e.preventDefault(); return swap(inp.getAttribute('href')); } if (t.closest('[data-sync]')) return sync([...document.querySelectorAll('[data-sync]')]);

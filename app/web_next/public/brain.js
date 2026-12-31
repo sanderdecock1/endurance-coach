@@ -70,7 +70,7 @@
       if (L === 'low' && hard) return { head: 'Take it easier', lead: `${why || 'Your readiness is low'}, and today's plan is hard. Swap it for an easy session, or move it to another day this week.`, tone: 'low' };
       if (L === 'low') return { head, lead: `${hm(mins)} planned. ${why || 'Your readiness is low'}, so keep it truly easy and stop early if it feels wrong.`, tone: 'low' };
       if (L === 'watch') return { head, lead: `${hm(mins)} planned. ${why}. ${hard ? 'Warm up well and only go hard if you feel good.' : 'Easy is fine, just keep it easy.'}`, tone: 'watch' };
-      return { head, lead: `${hm(mins)} planned${did ? ', the rest is done' : ''}. ${L === 'unknown' ? 'No recovery data yet today, so go by feel.' : 'Your body looks ready, so go as planned.'}`, tone: 'good' };
+      return { head, lead: `${hm(mins)} planned${did ? ', the rest is done' : ''}. ${L === 'private' ? '' : L === 'unknown' ? 'No recovery data yet today, so go by feel.' : 'Your body looks ready, so go as planned.'}`, tone: 'good' };
     }
     if (did) return { head: 'Done for today', lead: `${did > 1 ? `${did} sessions are` : 'Your session is'} in. ${why ? `${why}, so rest is the right choice.` : 'Eat, drink and rest well.'}${xmas}`, tone: 'done' };
     if (isPlanDay) return { head: 'Rest day', lead: `Nothing planned, on purpose. ${why ? `${why}, so use it well.` : 'This is when you get fitter.'}${xmas}`, tone: 'rest' };
