@@ -45,7 +45,9 @@ export function poolHours(config, mon) {
 /** ex: what /api/export gives. now: the athlete's local time, "YYYY-MM-DDTHH:MM:SS".
     daily: for the daily planning (only in the cloud): recovery and pain as they are now, not as they were on Monday; and next week counts from the weeks that are really over */
 export function context(T, ex, mon, now, pool = poolHours(T.config, mon), daily = false) {
-  const plan = T.plan, seas = T.season, W = week(mon), day = now.slice(0, 10), first = Number(now.slice(11, 13)) < 7 ? day : plus(day, 1);
+  const plan = T.plan, seas = T.season, W = week(mon), day = now.slice(0, 10), hour = Number(now.slice(11, 13));
+  // the daily planning runs in the morning, after the night: before noon today can still become lighter, unless it is done
+  const open = daily && hour < 12 && !ex.activities.some(a => a.date === day && plan.days.some(d => d.date === day && d.sessions.some(s => s.sport === a.sport))), first = hour < 7 || open ? day : plus(day, 1);
   const cur = Object.fromEntries(plan.days.map(d => [d.date, d])), here = W.filter(x => cur[x]).map(x => cur[x]), approved = T.baseline?.[mon]?.days || here;
   const growing = !!T.plan.daily && here.length > 0 && !cur[W[6]];   // planned day by day and not complete yet: what is there is no measure for the whole week
   const seenTo = daily ? plus(day, 1) : mon, base = seenTo < mon ? seenTo : mon;
@@ -91,7 +93,7 @@ export function context(T, ex, mon, now, pool = poolHours(T.config, mon), daily 
     session_notes: notes, recovery, recovery_signs: signs, pain: { calf, shoulder }, limits: lim, approved_week: ref,
     planned_now: keyed(here).map(([k, d, s]) => ({ key: k, date: d, on_garmin: k in ids, test: isTest(s), moved_by_athlete_to: moves[k] || null, session: s })),
     tests_this_week: keyed(approved).filter(([, , s]) => isTest(s)).map(([k]) => k), pool: pool?.length ? Object.fromEntries(W.map((d, i) => [d, { 50: pool[i][0], 25: pool[i][1], note: pool[i][2] }])) : null,
-    thresholds: plan.thresholds, phase: ph, hours_range: seas.range?.[wk(mon)] ?? null, ...(growing ? { growing } : {}), ...(daily ? { daily: day, until: W[6] < plus(day, 7) ? W[6] : plus(day, 7) } : {}), new_block: newBlock, next_week_starts_block: nx && nx.from === wk(plus(mon, 7)) ? nx : null,
+    thresholds: plan.thresholds, phase: ph, hours_range: seas.range?.[wk(mon)] ?? null, ...(growing ? { growing } : {}), ...(daily ? { daily: day, today_only_lighter: first === day, until: W[6] < plus(day, 7) ? W[6] : plus(day, 7) } : {}), new_block: newBlock, next_week_starts_block: nx && nx.from === wk(plus(mon, 7)) ? nx : null,
     questions_asked: asked.slice(-12), last_loads: lw.slice(-20), logged_activity_ids: (T.daily || []).filter(r => r.activity_id).map(r => r.activity_id),
   };
 }
@@ -149,6 +151,10 @@ export function check(prop, ctx, T) {
   for (const d of ctx.days)   // nothing changes on a day that has started
     if (d < ctx.can_change_from && !same(K.filter(([k]) => k.slice(0, 10) === d).map(([k]) => raw[k].keep ?? null), Object.keys(now).filter(k => k.slice(0, 10) === d))) bad(`${d} has already started: keep it as it is`);
   for (const [k, p] of Object.entries(now)) if (p.moved_by_athlete_to && !(k in inK)) bad(`${k}: the athlete moved this session to ${p.moved_by_athlete_to}. Keep a ${k.split(":")[1]} session on ${k.slice(0, 10)} in your answer (it follows that move)`);
+  if (ctx.today_only_lighter && ctx.days.includes(ctx.daily)) {   // where the athlete put a session counts, not where it was planned
+    const was = ctx.planned_now.filter(p => (p.moved_by_athlete_to || p.date) === ctx.daily).map(p => p.session), will = K.filter(([k, d]) => (now[k]?.moved_by_athlete_to || d) === ctx.daily).map(x => x[2]), tot = (l, f) => sum(l.map(s => s[f]));
+    if (tot(will, "duration_min") > tot(was, "duration_min") || tot(will, "load") > tot(was, "load") || (will.some(isHard) && !was.some(isHard))) bad(`${ctx.daily} is today: it can only become lighter or stay as it is`);
+  }
   const mins = sum(S.map(s => s.duration_min)), load = sum(S.map(s => s.load));
   if (mins > L.minutes) bad(`${mins} minutes planned, the limit is ${L.minutes}`);
   if (L.load !== null && load > L.load) bad(`load ${load}, the limit is ${L.load} (${ctx.recovery === "poor" ? "recovery is poor" : "no form"})`);
@@ -250,8 +256,8 @@ export function ramp(ctx, prop, days, T) {
   for (const x of prop.loads || []) if (x.date <= sun) { const d = act[x.date] ??= {}; d[x.sport] = (d[x.sport] || 0) + Number(x.load); }
   for (const d of days) for (const s of d.sessions) { const p = pl[d.date] ??= {}; p[s.sport] = (p[s.sport] || 0) + s.load; }
   for (const s of teamWeek(T, ctx.week)) { const p = pl[s.date] ??= {}; p.other = (p.other || 0) + s.load; }
-  if (ctx.daily) {   // the days between today and that Monday are not done yet: count them as planned
-    const add = (date, sport, v) => { if (date > ctx.daily && date <= sun) { const d = act[date] ??= {}; d[sport] = (d[sport] || 0) + v; } };
+  if (ctx.daily) {   // the days up to that Monday that are not done yet, today too in the morning: count them as planned
+    const today = { ...act[ctx.daily] }, add = (date, sport, v) => { if ((date > ctx.daily || (date === ctx.daily && !today[sport])) && date <= sun) { const d = act[date] ??= {}; d[sport] = (d[sport] || 0) + v; } };
     for (const d of T.plan.days) for (const s of d.sessions) add(d.date, s.sport, s.load);
     for (const s of teamWeek(T, plus(ctx.week, -7))) add(s.date, "other", s.load);
   }

@@ -12,7 +12,7 @@
 import { chat } from "./chat.js";
 import { kvGet, kvSet, nowIso } from "./docs.js";
 import { SPORT, client, displayName, garmin, loadTokens, moveTo } from "./garmin.js";
-import { dayMore } from "./insight.js";
+import { syncDay } from "./insight.js";
 import { cloud, foreign, who } from "./access.js";
 import { mcp } from "./mcp.js";
 import { ready, tidy, whilePlanIsQuiet } from "./coach.js";
@@ -162,20 +162,7 @@ async function syncHealth(env, ctx, { force = false } = {}) {
   const dates = [today, addDays(today, -1)];
   if (!backfillDone) { let d = oldest ? addDays(oldest, -1) : addDays(today, -2); for (let i = 0; i < 4 && d >= HEALTH_FROM; i++, d = addDays(d, -1)) dates.push(d); }
   for (const d of dates) {
-    const sum = await g(`/usersummary-service/usersummary/daily/${who}`, { calendarDate: d });
-    const hrv = await g(`/hrv-service/hrv/${d}`);
-    const sl = await g(`/wellness-service/wellness/dailySleepData/${who}`, { date: d, nonSleepBufferMinutes: "60" });
-    const rd = await g(`/metrics-service/metrics/trainingreadiness/${d}`);
-    const h = hrv?.hrvSummary || {}, dto = sl?.dailySleepDTO || {};
-    const rds = Array.isArray(rd) ? rd.filter(x => x && x.score != null) : [];
-    const morning = rds.length ? rds.reduce((a, b) => String(a.timestamp || a.timestampLocal || "") < String(b.timestamp || b.timestampLocal || "") ? a : b) : null;
-    await env.DB.prepare(`INSERT INTO health (date,rhr,stress,bb_hi,bb_lo,steps,sleep_s,sleep_deep,sleep_rem,sleep_score,hrv,hrv_weekly,hrv_lo,hrv_hi,hrv_status,readiness,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-      ON CONFLICT(date) DO UPDATE SET rhr=excluded.rhr,stress=excluded.stress,bb_hi=excluded.bb_hi,bb_lo=excluded.bb_lo,steps=excluded.steps,sleep_s=excluded.sleep_s,sleep_deep=excluded.sleep_deep,sleep_rem=excluded.sleep_rem,sleep_score=excluded.sleep_score,hrv=excluded.hrv,hrv_weekly=excluded.hrv_weekly,hrv_lo=excluded.hrv_lo,hrv_hi=excluded.hrv_hi,hrv_status=excluded.hrv_status,readiness=excluded.readiness,updated_at=excluded.updated_at`)
-      .bind(d, pick(sum, "restingHeartRate"), pick(sum, "averageStressLevel") > 0 ? sum.averageStressLevel : null, pick(sum, "bodyBatteryHighestValue"), pick(sum, "bodyBatteryLowestValue"), pick(sum, "totalSteps"),
-        pick(dto, "sleepTimeSeconds"), pick(dto, "deepSleepSeconds"), pick(dto, "remSleepSeconds"), dto.sleepScores?.overall?.value ?? null,
-        pick(h, "lastNightAvg"), pick(h, "weeklyAvg"), h.baseline?.balancedLow ?? null, h.baseline?.balancedUpper ?? null, pick(h, "status"), morning ? morning.score : null, nowIso()).run();
-    await env.DB.prepare("INSERT INTO health_more(date,body,updated_at) VALUES(?,?,?) ON CONFLICT(date) DO UPDATE SET body=excluded.body, updated_at=excluded.updated_at").bind(d, JSON.stringify(dayMore({ sum, sleep: sl, readiness: morning })), nowIso()).run();
+    await syncDay(env, g, who, d);
   }
   // VO2max (run + bike) and weight come as ranges: one call each
   const from = addDays(today, -120);

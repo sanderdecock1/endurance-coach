@@ -47,10 +47,11 @@ export async function status(env) {
 const brief = ({ key, title, start, min, load, rpe, result, skipped, done }) => ({ key, title, start, min, load, ...(rpe ? { rpe } : {}), ...(result ? { result } : {}), ...(skipped ? { skipped } : {}), done });
 /** a week with every step, and what is allowed in it. planning: the limits for a whole new week instead of a change */
 export async function week(env, date, planning = false, daily = false) {
+  const night = daily && await garminOn(env) ? await I.lastNight(env, localNow(await zone(env)).slice(0, 10)) : null;   // first, so recovery counts it too
   const { T, ex, mon, now } = await look(env, date); needSeason(T);
   const c = daily ? { ...weekContext(T, ex, mon, now, false), did: ex.activities.filter(a => a.date >= mon && a.date <= plus(mon, 6)) } : planning ? weekContext(T, ex, mon, now, true) : weekFacts(T, ex, mon, now);
   const garmin = planning || daily ? await fitness(env).catch(e => ({ missing: e.message })) : null, runs = planning || daily ? await lastRuns(env, now.slice(0, 10), true) : null;   // planning goes on without it
-  const team = teamWeek(T, mon); return { ...Object.fromEntries([...(team.length ? ["team"] : []), ...PICK, ...(daily ? ["until", "growing", "did"] : []), ...(planning || daily ? ["can_change_from", "tests_this_week", "new_block", "next_week_starts_block", "questions_asked", "last_loads", "logged_activity_ids", "approved_week"] : ["did"])].map(k => [k, k === "team" ? team : c[k]])), ...(runs ? { last_runs: runs } : {}), ...(garmin ? { garmin_fitness: garmin } : {}) };
+  const team = teamWeek(T, mon); return { ...Object.fromEntries([...(team.length ? ["team"] : []), ...PICK, ...(daily ? ["until", "today_only_lighter", "growing", "did"] : []), ...(planning || daily ? ["can_change_from", "tests_this_week", "new_block", "next_week_starts_block", "questions_asked", "last_loads", "logged_activity_ids", "approved_week"] : ["did"])].map(k => [k, k === "team" ? team : c[k]])), ...(night ? { last_night: night } : {}), ...(runs ? { last_runs: runs } : {}), ...(garmin ? { garmin_fitness: garmin } : {}) };
 }
 /** Garmin's own numbers beside the model, asked when they are needed */
 export async function fitness(env) { if (!(await garminOn(env))) throw new Refused("Garmin is not connected yet."); return I.fitness(env, await zone(env)); }

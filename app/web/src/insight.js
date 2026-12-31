@@ -117,6 +117,37 @@ export function dayMore({ sum, sleep, readiness }) {
     readiness_level: readiness?.level, readiness_says: readiness?.feedbackShort, recovery_h_morning: num(readiness?.recoveryTime) === null ? null : r1(readiness.recoveryTime / 60),
   });
 }
+const pick = (o, ...keys) => { for (const k of keys) if (o && o[k] !== undefined && o[k] !== null) return o[k]; return null; };
+/** one day from Garmin into the database. g(path, params) asks Garmin and gives null for what is not there */
+export async function syncDay(env, g, who, d) {
+  const sum = await g(`/usersummary-service/usersummary/daily/${who}`, { calendarDate: d });
+  const hrv = await g(`/hrv-service/hrv/${d}`);
+  const sl = await g(`/wellness-service/wellness/dailySleepData/${who}`, { date: d, nonSleepBufferMinutes: "60" });
+  const rd = await g(`/metrics-service/metrics/trainingreadiness/${d}`);
+  const h = hrv?.hrvSummary || {}, dto = sl?.dailySleepDTO || {};
+  const rds = Array.isArray(rd) ? rd.filter(x => x && x.score != null) : [];
+  const morning = rds.find(x => x.inputContext === "AFTER_WAKEUP_RESET") || (rds.length ? rds.reduce((a, b) => String(a.timestamp || a.timestampLocal || "") < String(b.timestamp || b.timestampLocal || "") ? a : b) : null);
+  await env.DB.prepare(`INSERT INTO health (date,rhr,stress,bb_hi,bb_lo,steps,sleep_s,sleep_deep,sleep_rem,sleep_score,hrv,hrv_weekly,hrv_lo,hrv_hi,hrv_status,readiness,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(date) DO UPDATE SET rhr=excluded.rhr,stress=excluded.stress,bb_hi=excluded.bb_hi,bb_lo=excluded.bb_lo,steps=excluded.steps,sleep_s=excluded.sleep_s,sleep_deep=excluded.sleep_deep,sleep_rem=excluded.sleep_rem,sleep_score=excluded.sleep_score,hrv=excluded.hrv,hrv_weekly=excluded.hrv_weekly,hrv_lo=excluded.hrv_lo,hrv_hi=excluded.hrv_hi,hrv_status=excluded.hrv_status,readiness=excluded.readiness,updated_at=excluded.updated_at`)
+    .bind(d, pick(sum, "restingHeartRate"), pick(sum, "averageStressLevel") > 0 ? sum.averageStressLevel : null, pick(sum, "bodyBatteryHighestValue"), pick(sum, "bodyBatteryLowestValue"), pick(sum, "totalSteps"),
+      pick(dto, "sleepTimeSeconds"), pick(dto, "deepSleepSeconds"), pick(dto, "remSleepSeconds"), dto.sleepScores?.overall?.value ?? null,
+      pick(h, "lastNightAvg"), pick(h, "weeklyAvg"), h.baseline?.balancedLow ?? null, h.baseline?.balancedUpper ?? null, pick(h, "status"), morning ? morning.score : null, nowIso()).run();
+  await env.DB.prepare("INSERT INTO health_more(date,body,updated_at) VALUES(?,?,?) ON CONFLICT(date) DO UPDATE SET body=excluded.body, updated_at=excluded.updated_at").bind(d, JSON.stringify(dayMore({ sum, sleep: sl, readiness: morning })), nowIso()).run();
+}
+/** the night before today, fresh from Garmin, beside what is normal for the athlete. in = false: the watch has not sent it yet, so nobody may judge today on it */
+export async function lastNight(env, today) {
+  const get = () => env.DB.prepare("SELECT h.*, m.body more FROM health h LEFT JOIN health_more m ON m.date=h.date WHERE h.date=?").bind(today).first(); let h = await get(), trouble = null;
+  if (!h?.sleep_s || Date.now() - Date.parse(h.updated_at) > 15 * 6e4) try {
+    if (Number((await kvGet(env, "backoff_until")) || 0) > Date.now()) throw new Error("Garmin asked for a pause");
+    const ctx = { t: await loadTokens(env), calls: 0 }, who = await displayName(env, ctx); await syncDay(env, (p, q) => garmin(env, ctx, p, q).catch(e => { if (/: (400|403|404)$/.test(e.message)) return null; throw e; }), who, today); h = await get();
+  } catch (e) { trouble = e.message; }
+  if (!h?.sleep_s) return { in: false, date: today, ...(trouble ? { trouble } : {}), note: "Last night is not in yet: the watch has not sent it, or the athlete is still asleep. Do not judge today on older nights as if they were last night." };
+  const old = await all(env.DB.prepare("SELECT rhr, sleep_s FROM health WHERE date>=? AND date<? ORDER BY date").bind(plus(today, -28), today)), mid = k => { const l = old.map(x => x[k]).filter(Boolean).sort((a, b) => a - b); return l.length >= 7 ? l[l.length >> 1] : null; };
+  const more = h.more ? JSON.parse(h.more) : {}, rhr = mid("rhr"), slept = h.sleep_s / 3600, signs = [];
+  if (slept < 5.5 || (h.sleep_score && h.sleep_score < 50)) signs.push("a short or bad night"); if (h.hrv && h.hrv_lo && h.hrv < h.hrv_lo) signs.push("HRV of last night below the normal range"); if (h.rhr && rhr && h.rhr >= rhr + 5) signs.push("resting HR 5 or more above normal"); if (h.readiness !== null && h.readiness < 40) signs.push("low readiness");
+  return { in: true, date: today, signs, ...lean({ sleep_h: hours(h.sleep_s), sleep_score: h.sleep_score, usual_sleep_h: hours(mid("sleep_s")), awake_at: more.awake_at, hrv: h.hrv, hrv_normal: h.hrv_lo && h.hrv_hi ? [h.hrv_lo, h.hrv_hi] : null, rhr: h.rhr, usual_rhr: rhr, readiness: h.readiness, readiness_says: more.readiness_says, recovery_hours_left: more.recovery_h_morning, battery_wake: more.battery_wake }), ...(trouble ? { trouble } : {}) };
+}
 /** every day of a period, as a table */
 export async function health(env, from, to) {
   if (!isDate(from) || !isDate(to) || from > to) throw new Refused("from and to are dates: YYYY-MM-DD, from before to"); if (plus(from, 120) < to) throw new Refused("At most 120 days at a time.");
