@@ -35,8 +35,12 @@ Planning without asking works with a scheduled task in Claude that runs every ev
 ## Sharing the homepage
 The share button (next to the clock, on a phone at the top, and under More) makes a link `/s/<secret>/` that shows only the homepage, without a login. There is one link at a time; *Stop sharing* closes it, and a next one gets another secret.
 - `share.js` names every field that goes out. Not in it: notes, pain, reports, food, weight, names of Garmin activities, routes, and the exact place (rounded to half a degree, for the weather). Heart rate, HRV, sleep and readiness only when that is ticked. The titles and targets of workouts are visible.
+- The background of your own (below) is not shared: the shared page keeps the mountains.
 - The numbers are the same as on your own page: every activity counts, and the load is worked out before it leaves. Only the bike time for race day is left out, because it needs your weight.
 - To let it work, add a second self-hosted application in Zero Trust for `coach.<name>.workers.dev` with path `s/*` and one policy, *Bypass* for everyone. Only that path: the rest keeps the login, and the Worker checks that again.
 
 ## Not in the cloud version
 Zwift files, route loops, the 3D exercises and the chat on the dashboard itself. They stay in the local setup.
+
+## Your own view behind the page
+Instead of the mountains the dashboard can show photos of a riverside of your own, side by side, with the real sun, sky and weather of the moment. Put the recipe in the database as `kv` key `view` (the format is at the top of `sky-view.js`), never in this repo: it tells where you live. The browser gets the photos straight from their site, which must allow that (Wikimedia Commons does), and name the maker in `credit`. No recipe, or no photo: the mountains.

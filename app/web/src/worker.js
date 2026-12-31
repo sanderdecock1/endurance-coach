@@ -393,7 +393,7 @@ async function inCloud(req, env, url) {
     if (p.startsWith("/api/")) return p === "/api/move" && req.method === "PUT" ? await whilePlanIsQuiet(env, () => api(req, env, url)) : await api(req, env, url);
     if (p === "/" || p === "/index.html") { if (ready(await loadState(env, [])).length) return new Response(SETUP_PAGE, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }); return env.ASSETS.fetch(req); }
     if (p === "/reports.js") return script(`window.REPORTS = ${((await kvGet(env, "reports")) || "[]").replace(/</g, "\\u003c")};\n`);
-    if (p === "/data.js") return script(dataJs(await loadState(env, []), await swimDrills(env, url), localNow(TZ)));
+    if (p === "/data.js") { const own = await kvGet(env, "view"); return script(dataJs(await loadState(env, []), await swimDrills(env, url), localNow(TZ)) + (own ? `window.COACH_DATA.view = ${JSON.stringify(JSON.parse(own)).replace(/</g, "\\u003c")};\n` : "")); }
     if (p === "/pmc.js") return script(pmcJs(await loadState(env, []), localDate()));
     if (p === "/season.js") return script(seasonJs(await loadState(env)));
     return env.ASSETS.fetch(req);

@@ -12,6 +12,8 @@ q("UPDATE activities SET name='SECRETTOWN run'"); q("INSERT INTO comments(target
 { const a = env.DB.raw.prepare("SELECT * FROM activities WHERE sport='run' LIMIT 1").get(); Object.assign(a, { id: 1, date: '2020-01-05', start_local: '2020-01-05 09:00:00', distance_m: 60000 }); const k = Object.keys(a); q(`INSERT INTO activities(${k}) VALUES(${k.map(() => '?')})`, ...Object.values(a)); }
 const set = (p, f) => { const d = JSON.parse(env.DB.raw.prepare('SELECT body FROM docs WHERE path=?').get(p).body); f(d); q('UPDATE docs SET body=? WHERE path=?', JSON.stringify(d), p); };
 set('config', c => { c.place = { name: 'SECRETTOWN', lat: 50.8871, lon: 4.0712, tz: 'Europe/Brussels' }; c.weight_kg = 87.3; }); set('plan', p => { for (const d of p.days) for (const s of d.sessions) { s.notes = 'SECRETNOTE'; s.fueling = 'SECRETFOOD'; } }); set('season', s => { s.race_estimate = { note: 'SECRETESTIMATE' }; });
+q("INSERT INTO kv(k,v,updated_at) VALUES('view','{\"parts\":[{\"src\":\"https://photos.example/SECRETVIEW</script>.jpg\"}]}','x')");
+{ const t = await txt(go('/data.js')); ok('the owner gets the view behind the page', /COACH_DATA\.view = .*SECRETVIEW/.test(t) && !/<\/script/.test(t)); }
 const LIVE = ['', 'data.js', 'pmc.js', 'season.js', 'api/state', 'api/health'];
 for (const f of LIVE) ok(`no link made yet: ${f || 'the page'}`, (await open(`/s/${'A'.repeat(32)}/${f}`)).status === 404);
 ok('making a link needs the login', (await open('/api/share', { method: 'PUT', body: '{}' })).status === 401 && !env.DB.raw.prepare("SELECT 1 FROM kv WHERE k='share'").get());
