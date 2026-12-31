@@ -11,7 +11,7 @@ window.Views = (function () {
   const ttl = (h, sub, prev, next, u) => `<div class="ttl">${ar(prev, 'prev', 'Previous ' + u)}<div><h1>${h}</h1><p class="kick">${sub}</p></div>${ar(next, 'next', 'Next ' + u)}</div>`;
   const span = m => { const e = addDays(m, 6), a = dm(m), b = dm(e); return a.slice(-3) === b.slice(-3) ? `${parseInt(a)}–${b}` : `${a} – ${b}`; };
   // everything on one day, in the order it is shown: planned, extra, open suggestions
-  const ASK = `<button type="button" class="btn sm ask" data-coach>Ask ${A.esc(A.D.coach_name || 'Coach Puckie')}</button>`;
+  const ASK = A.D.cloud ? '' : `<button type="button" class="btn sm ask" data-coach>Ask ${A.esc(A.D.coach_name || 'Coach Puckie')}</button>`;
   const items = iso => [...(A.planBy[iso]?.sessions || []).map(s => ({ s, sp: s.sport, id: s.key, m: s.duration_min, a: A.MX.byKey[s.key] })), ...(A.MX.extra[iso] || []).map(a => ({ x: a, sp: a.sport, id: a.id, m: a.duration_s / 60, a })), ...(A.sugg(monday(iso))?.items || []).filter(i => !i.a && i.date === iso).map(i => ({ o: i, sp: i.sport, id: i.title, m: i.min })), ...A.team(iso)];
   const link = (iso, id) => { const n = items(iso).findIndex(q => q.id === id); return `#day-${iso}${n > 0 ? '.' + n : ''}`; };
   const when = s => [s.start, s.kind === 'match' ? s.home === false ? 'away' : s.home ? 'home' : '' : ''].filter(Boolean).join(', '), score = s => !s.result ? '' : `${s.result[0] > s.result[2] ? 'Won' : s.result[0] < s.result[2] ? 'Lost' : 'Drew'} ${s.result}`;
