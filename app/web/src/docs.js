@@ -13,11 +13,13 @@ export const all = async st => (await st.all()).results || [];
 export async function kvGet(env, k) { const r = await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(k).first(); return r ? r.v : null; }
 export async function kvSet(env, k, v) { await env.DB.prepare("INSERT INTO kv(k,v,updated_at) VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=excluded.updated_at").bind(k, v, nowIso()).run(); }
 
+const clocks = {};   // making a formatter costs more computing time than all the rest of a request, so it is kept
 /** the athlete's own clock, "YYYY-MM-DDTHH:MM:SS" */
 export function localNow(tz, d = new Date()) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(d).map(x => [x.type, x.value]));
+  const p = Object.fromEntries((clocks[tz] ??= new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })).formatToParts(d).map(x => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`;
 }
+localNow("Europe/Brussels");   // the first one is the slowest, and here it counts as start-up time (docs/cloud.md: 10 ms for each request)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 /** one at a time. The lock ends by itself after `seconds`, so a run that was cut off cannot block for ever */
 export async function withLock(env, name, seconds, fn, { wait = 0, busy = "Another change is being made right now. Try again in a minute." } = {}) {

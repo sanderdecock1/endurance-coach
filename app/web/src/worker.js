@@ -26,8 +26,8 @@ const settings = async env => { if (env.TZ && !zoneAt) TZ = env.TZ; if (cloud(en
 // ---------------------------------------------------------------- helpers
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
-const localDate = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
-const localHour = (d = new Date()) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(d));
+const localDate = (d = new Date()) => localNow(TZ, d).slice(0, 10);
+const localHour = (d = new Date()) => Number(localNow(TZ, d).slice(11, 13));
 const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const isDate = s => /^\d{4}-\d\d-\d\d$/.test(s || "");
 const pick = (o, ...keys) => { for (const k of keys) if (o && o[k] !== undefined && o[k] !== null) return o[k]; return null; };
