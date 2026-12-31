@@ -19,13 +19,13 @@ export async function shareSettings(req, env, url) {
 
 const step = s => s.repeat ? { repeat: s.repeat, steps: (s.steps || []).map(step) } : pick(s, ["name", "dur", "target", "zone"]);
 /** data.js, without what is not on the homepage. The steps of a workout only for this and next week */
-export function sharedData(D, S, today, body) {
+export function sharedData(D, today, body) {
   const from = monday(today), to = plus(from, 13), race = r => pick(r, ["priority", "name", "date"]);
   return {
     updated: D.updated, cloud: true, shared: { body }, athlete: pick(D.athlete, ["name"]), coach_name: null, place: D.place ? { lat: half(D.place.lat), lon: half(D.place.lon), tz: D.place.tz } : null, moves_host: null, routes: false,
     goal: race(D.goal), races: (D.races || []).map(race), block: { name: "", note: "" }, thresholds: {}, zones: {}, nutrition_plan: {}, links: [], drills: {}, decisions: [],
-    days: D.days.filter(d => d.date >= S.start).map(d => ({ date: d.date, sessions: d.sessions.map(s => ({ ...pick(s, ["sport", "title", "duration_min", "load", "distance", "purpose"]), steps: d.date >= from && d.date <= to ? (s.steps || []).map(step) : [] })) })),
-    team: D.team?.filter(t => t.date >= S.start).map(t => pick(t, ["key", "date", "sport", "kind", "title", "start", "min", "load", "home", "result", "done"])),
+    days: D.days.map(d => ({ date: d.date, sessions: d.sessions.map(s => ({ ...pick(s, ["sport", "title", "duration_min", "load", "distance", "purpose"]), steps: d.date >= from && d.date <= to ? (s.steps || []).map(step) : [] })) })),
+    team: D.team?.map(t => pick(t, ["key", "date", "sport", "kind", "title", "start", "min", "load", "home", "result", "done"])),
   };
 }
 export const sharedSeason = S => ({
@@ -34,9 +34,11 @@ export const sharedSeason = S => ({
   suggested: Object.fromEntries(Object.entries(S.suggested || {}).map(([k, w]) => [k, { source: "", items: w.items.map(i => pick(i, ["date", "sport", "title", "min", "distance", "target", "after"])) }])),
 });
 const NAMES = { swim: "Swim", bike: "Ride", run: "Run", strength: "Strength" }, kind = a => NAMES[a.sport] || (a.type_key ? a.type_key.replace(/_/g, " ").replace(/^./, c => c.toUpperCase()) : "Activity");
-/** the activities get a number of their own: the one of Garmin leads to Garmin, and their names say where they were */
-export function sharedState(s, start, body) {
-  const no = new Map(), acts = s.activities.filter(a => a.date >= start).map((a, i) => { no.set(String(a.id), i + 1); return { id: i + 1, name: kind(a), ...pick(a, ["date", "sport", "duration_s", "moving_s", "distance_m", "training_load", ...(body ? ["avg_hr"] : [])]) }; });
+/** the load as the owner's page estimates it (estLoad in model.js), worked out here because the thresholds and the heart rate stay here */
+const load = (a, z) => { const h = (a.duration_s || 0) / 3600, p = a.norm_power || a.avg_power, r = a.sport === "bike" && p && z.ftp ? p / z.ftp : a.sport !== "strength" && a.avg_hr && z.lthr ? a.avg_hr / z.lthr : null; return h && r ? Math.round(h * r * r * 100) : a.training_load; };
+/** the activities, all of them (the longest one can be from before the season), get a number of their own: the one of Garmin leads to Garmin, and their names say where they were */
+export function sharedState(s, z, body) {
+  const no = new Map(), acts = s.activities.map((a, i) => { no.set(String(a.id), i + 1); return { id: i + 1, name: kind(a), ...pick(a, ["date", "sport", "duration_s", "moving_s", "distance_m", ...(body ? ["avg_hr"] : [])]), training_load: load(a, z) }; });
   return { owner: false, activities: acts, matches: Object.fromEntries(Object.entries(s.matches).filter(([k]) => no.has(k)).map(([k, v]) => [no.get(k), v])), moves: s.moves, courses: {}, routes: {}, last_sync: s.last_sync, sync_error: null };
 }
 export const sharedHealth = h => ({ days: h.days.map(d => pick(d, ["date", "hrv", "hrv_weekly", "hrv_lo", "hrv_hi", "rhr", "sleep_s", "readiness"])) });
@@ -55,6 +57,6 @@ export async function shared(req, env, url, from) {
   if (f === "") { const r = await env.ASSETS.fetch(new Request(new URL("/", url.origin))); return new Response(r.body, { status: r.status, headers: { "content-type": "text/html; charset=utf-8", ...HEAD } }); }
   if (f === "api/health") return json(s.body ? sharedHealth(await from.health()) : { days: [] });
   if (f === "pmc.js") return script("COACH_PMC", await from.pmc());
-  const S = await from.season(); if (f === "season.js") return script("COACH_SEASON", sharedSeason(S));
-  return f === "data.js" ? script("COACH_DATA", sharedData(await from.data(), S, from.today(), s.body)) : json(sharedState(await from.state(), S.start, s.body));
+  if (f === "season.js") return script("COACH_SEASON", sharedSeason(await from.season()));
+  return f === "data.js" ? script("COACH_DATA", sharedData(await from.data(), from.today(), s.body)) : json(sharedState(await from.state(), (await from.data()).thresholds || {}, s.body));
 }
