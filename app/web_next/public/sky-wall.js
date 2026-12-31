@@ -64,12 +64,12 @@
   }
   // only whole lines in the workout: what does not fit becomes "and 3 more"
   function fit() { const flow = $('.wall').classList.contains('flow'), u = $('.wall .wst'); if (!u) return; if (!u.all) u.all = [...u.children]; u.replaceChildren(...u.all); const n = u.all.length; let k = n; while (!flow && k > 0 && u.scrollHeight > u.clientHeight + 1) { k--; u.replaceChildren(...u.all.slice(0, k), Object.assign(document.createElement('li'), { className: 'mr', textContent: k ? `and ${n - k} more` : `${n} steps` })); } u.style.flex = k < n ? '' : 'none'; }
-  // Today and the weather share one column: Today gets the height it needs, the weather the rest. wx0 has a list of the coming days, wx1 a strip, wx2 no days, wx3 no best time, wx4 is the smallest; wxn: no room, a line under the clock
+  // Today and the weather share one column: Today gets the height it needs, the weather the rest. wx0 has a list of the coming days, wx1 a strip, wx2 no days, wx3 no best time, wx4 is small, wx5 has only now and the next run; wxn: no room, a line under the clock
   function share(e, flow, dk) {
-    const tr = e.querySelector('.tr'), wx = e.querySelector('.wx'), g = e.querySelector('.wg'); if (flow || !tr || !wx) return fit(); const u = tr.querySelector('.wst'), gap = parseFloat(getComputedStyle(g).rowGap), set = k => { e.classList.remove('wx0', 'wx1', 'wx2', 'wx3', 'wx4', 'wxn'); e.classList.add('wx' + k); };
-    set('n'); const H = tr.offsetHeight, nat = () => { if (u?.all) u.replaceChildren(...u.all); if (u) u.style.flex = 'none'; e.classList.add('wxq'); const T = tr.offsetHeight, W = []; for (let k = 0; k < 5; k++) { set(k); W.push(wx.offsetHeight); } e.classList.remove('wxq'); if (u) u.style.flex = ''; return [T, W]; };
+    const tr = e.querySelector('.tr'), wx = e.querySelector('.wx'), g = e.querySelector('.wg'); if (flow || !tr || !wx) return fit(); const u = tr.querySelector('.wst'), gap = parseFloat(getComputedStyle(g).rowGap), set = k => { e.classList.remove('wx0', 'wx1', 'wx2', 'wx3', 'wx4', 'wx5', 'wxn'); e.classList.add('wx' + k); if (k === 5) e.classList.add('wx4'); };
+    set('n'); const H = tr.offsetHeight, nat = () => { if (u?.all) u.replaceChildren(...u.all); if (u) u.style.flex = 'none'; e.classList.add('wxq'); const T = tr.offsetHeight, W = []; for (let k = 0; k < 6; k++) { set(k); W.push(wx.offsetHeight); } e.classList.remove('wxq'); if (u) u.style.flex = ''; return [T, W]; };
     const put = (k, h) => { set(k); e.style.setProperty('--wxh', `${h}px`); fit(); }, whole = () => { const [T, W] = nat(), k = W.findIndex(w => T + gap + w <= H); if (k >= 0) put(k, H - gap - T); return k >= 0 ? 0 : W; };
-    const W = whole(); if (!W) return; if (u) for (let i = 1; i < 5; i++) { put(i, W[i]); if (e.querySelectorAll('.wst>li:not(.mr)').length >= 2 && tr.scrollHeight <= tr.clientHeight + 1) return; }
+    const W = whole(); if (!W) return; if (u) for (let i = 1; i < 6; i++) { put(i, W[i]); if (e.querySelectorAll('.wst>li:not(.mr)').length >= 2 && tr.scrollHeight <= tr.clientHeight + 1) return; }
     // Today in short: without the steps, then without the food, then without the picture
     for (const c of ['trc1', 'trc2', 'trc3']) { e.classList.add(c); if (!whole()) return; } e.classList.remove('trc1', 'trc2', 'trc3'); set('n'); fit();
   }
