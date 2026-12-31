@@ -18,6 +18,7 @@ REPO = Path(__file__).resolve().parent; HOME = Path.home(); ROOT = HOME / ".trai
 # A fixed version of the Garmin tool, so an update of somebody else's project never lands on your computer by itself.
 GARMIN = "git+https://github.com/Taxuspt/garmin_mcp@a2ca5fcac34524b83814fe2fcf3d479f8a75983f"
 CURL = "curl_cffi==0.15.0"   # its network part, which it takes at the newest version by itself: 0.18.0 often could not find Garmin
+WRANGLER = "wrangler@4.50.0"   # also runs on Node.js 20 to 23, where the newest one stops
 PROFILE = {"GARMIN_TOOL_PROFILE": "health,activities,workouts,training", "GARMIN_DISABLED_TOOLS": "delete_activity,delete_course,upload_course,delete_weigh_ins,create_manual_activity"}
 CODE = ("tools", "web", "web_next"); KEEP = {"wrangler.toml", "ntfy_topic.txt", "workers_subdomain.txt"}   # made on this computer, never replaced
 WIN = os.name == "nt"
@@ -142,12 +143,15 @@ def step(name):
     if name == "garmin-cloud":   # the coach in the cloud: the sign-in goes straight from this computer into the vault of your own Cloudflare
         npx = shutil.which("npx")
         if not npx or not (garmin_exe() or shutil.which("uv")): print(("Node.js (https://nodejs.org/)" if not npx else "uv (https://docs.astral.sh/uv/)") + " is missing. Install it and try again."); return 1
-        with tempfile.TemporaryDirectory() as d:
-            print("1 of 2. Sign in to Garmin Connect. Your password goes to Garmin only.\n")
-            if garmin_login("--token-path", d, "--force-reauth"): print("That did not work, try again."); return 1
+        with tempfile.TemporaryDirectory() as d:   # Cloudflare first: a Garmin sign-in is scarce, so it only starts when the rest works
+            wr = lambda *a, **k: subprocess.run([npx, "--yes", WRANGLER, *a], cwd=d, text=True, **k).returncode
+            print("1 of 2. A browser opens for Cloudflare. Sign in and allow it.\n")
+            if wr("login") or wr("secret", "list", "--name", "coach", stdout=subprocess.DEVNULL): print("Cloudflare did not let you in, or it has no Worker called coach. Garmin was not asked for anything. Try again."); return 1
+            print("\n2 of 2. Sign in to Garmin Connect. Your password goes to Garmin only.\n")
+            if garmin_login("--token-path", d, "--force-reauth"): print("That did not work. Wait a while before you try again."); return 1
             t = json.loads((Path(d) / "garmin_tokens.json").read_text(encoding="utf-8")); seed = json.dumps({k: t[k] for k in ("di_token", "di_refresh_token", "di_client_id")})
-            print("\n2 of 2. A browser opens for Cloudflare. Sign in and allow it.\n")
-            if subprocess.run([npx, "--yes", "wrangler@4", "login"], cwd=d).returncode or subprocess.run([npx, "--yes", "wrangler@4", "secret", "put", "GARMIN_TOKENS_SEED", "--name", "coach"], cwd=d, input=seed, text=True).returncode: print("Cloudflare did not take it. Try again."); return 1
+            while wr("secret", "put", "GARMIN_TOKENS_SEED", "--name", "coach", input=seed):
+                if input("\nCloudflare did not take it. The Garmin sign-in is still here as long as this window is open. Press Enter to try again, or type stop: ").strip().lower() == "stop": return 1
         print("\nDone. Your coach in the cloud reads Garmin within five minutes."); return 0
     if name == "pin":
         while True:
