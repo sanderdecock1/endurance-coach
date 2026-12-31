@@ -128,6 +128,7 @@ def save(name, text):
     if not WIN: f.chmod(0o600)
     print("Saved. Go back to Claude Code and say: done"); return 0
 def garmin_login(*a):
+    if not garmin_exe() and shutil.which("uv"): return subprocess.run([shutil.which("uv"), "tool", "run", "--python", "3.12", "--from", GARMIN, "garmin-mcp-auth", *a]).returncode   # the coach in the cloud: used once, nothing is installed
     exe = Path(garmin_exe() or "garmin-mcp"); return subprocess.run([str(exe.with_name("garmin-mcp-auth" + exe.suffix)), *a]).returncode
 def step(name):
     if name == "login":
@@ -139,7 +140,7 @@ def step(name):
         rc = garmin_login("--token-path", str(ROOT / "secrets/garmin_server"), "--force-reauth"); print("Go back to Claude Code and say: done" if not rc else "That did not work, try again."); return rc
     if name == "garmin-cloud":   # the coach in the cloud: the sign-in goes straight from this computer into the vault of your own Cloudflare
         npx = shutil.which("npx")
-        if not npx or not garmin_exe(): print("Run python setup.py first: " + ("Node.js" if not npx else "the Garmin tool") + " is missing."); return 1
+        if not npx or not (garmin_exe() or shutil.which("uv")): print(("Node.js (https://nodejs.org/)" if not npx else "uv (https://docs.astral.sh/uv/)") + " is missing. Install it and try again."); return 1
         with tempfile.TemporaryDirectory() as d:
             print("1 of 2. Sign in to Garmin Connect. Your password goes to Garmin only.\n")
             if garmin_login("--token-path", d, "--force-reauth"): print("That did not work, try again."); return 1
