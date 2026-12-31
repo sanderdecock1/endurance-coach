@@ -5,6 +5,7 @@ import { checkChange, mark, stable, weekFacts } from "./change.js";
 import { compute, isDate, monday, plus, readLoads, round, summarize } from "./pmc.js";
 import { mergeTeam, teamSessions, teamWeek } from "./team.js";
 import { client, drop, moveTo, put, states, sweep } from "./garmin.js";
+import * as I from "./insight.js";
 
 const sum = a => a.reduce((x, y) => x + y, 0), mins = days => sum(days.flatMap(d => d.sessions.map(s => s.duration_min))), load = days => round(sum(days.flatMap(d => d.sessions.map(s => s.load))));
 export const zone = async env => (await kvGet(env, "tz")) || env.TZ || "Europe/Brussels";
@@ -35,7 +36,7 @@ export async function status(env) {
     athlete: T.config, thresholds: T.plan.thresholds, load: form(T, today), season: { race: T.season.race, start: T.season.start, phases: T.season.phases },
     recent_activities: ex.activities.filter(a => a.date >= plus(today, -10)).map(({ id, date, sport, name, duration_s, distance_m, avg_hr, norm_power, elev_gain, training_load }) => ({ id, date, sport, name, min: Math.round(duration_s / 60), km: distance_m ? round(distance_m / 1000, 2) : null, avg_hr, norm_power, elev_gain, garmin_load: training_load })),
     not_in_load: ex.activities.filter(a => a.date >= plus(today, -28) && !T.daily.some(r => String(r.activity_id) === String(a.id))).map(a => a.id),
-    health: ex.health.slice(-7).map(({ date, rhr, hrv, hrv_weekly, hrv_lo, hrv_hi, sleep_s, readiness, weight }) => ({ date, rhr, hrv, hrv_weekly, hrv_lo, hrv_hi, sleep_h: sleep_s ? round(sleep_s / 3600, 1) : null, readiness, weight })),
+    health: ex.health.slice(-7).map(({ date, rhr, hrv, hrv_weekly, hrv_lo, hrv_hi, sleep_s, sleep_score, stress, bb_hi, readiness, weight }) => ({ date, rhr, hrv, hrv_weekly, hrv_lo, hrv_hi, sleep_h: sleep_s ? round(sleep_s / 3600, 1) : null, sleep_score, stress, battery_high: bb_hi, readiness, weight })),
     changes, notes: notes.reverse(), background: Object.fromEntries(texts.map(t => [t.path, t.body])),
   };
   if (T.season.start) { const c = weekFacts(T, ex, mon, now); out.this_week = c.planned_now.map(q => ({ key: q.key, day: q.day, title: q.session.title, min: q.session.duration_min, load: q.session.load, done: q.done, on_garmin: q.on_garmin })); out.recovery = c.recovery; out.recovery_signs = c.recovery_signs; }
@@ -50,10 +51,15 @@ export async function week(env, date, planning = false, daily = false) {
   const c = daily ? { ...weekContext(T, ex, mon, now, false), did: ex.activities.filter(a => a.date >= mon && a.date <= plus(mon, 6)) } : planning ? weekContext(T, ex, mon, now, true) : weekFacts(T, ex, mon, now);
   const team = teamWeek(T, mon); return Object.fromEntries([...(team.length ? ["team"] : []), ...PICK, ...(daily ? ["until", "growing", "did"] : []), ...(planning || daily ? ["can_change_from", "tests_this_week", "new_block", "next_week_starts_block", "questions_asked", "last_loads", "logged_activity_ids", "approved_week"] : ["did"])].map(k => [k, k === "team" ? team : c[k]]));
 }
-export async function activity(env, id) {
+/** Garmin's own numbers beside the model, asked when they are needed */
+export async function fitness(env) { if (!(await garminOn(env))) throw new Refused("Garmin is not connected yet."); return I.fitness(env, await zone(env)); }
+export const health = I.health;
+export async function activity(env, id, withCourse = false) {
   const a = await env.DB.prepare("SELECT * FROM activities WHERE id=?").bind(Number(id) || 0).first(); if (!a) throw new Refused(`There is no activity ${id}. status and week give the numbers.`);
   const [c, m, l] = await Promise.all([env.DB.prepare("SELECT text,rpe,pain FROM comments WHERE target=?").bind("act:" + a.id).first(), env.DB.prepare("SELECT session_key FROM matches WHERE activity_id=?").bind(a.id).first(), env.DB.prepare("SELECT load, method, note FROM loads WHERE activity_id=?").bind(String(a.id)).first()]);
-  return { ...a, laps: a.laps ? JSON.parse(a.laps) : null, laps_keys: "d metres, t seconds, hr/mhr heart rate, p/np watts, v m/s, eg/el metres up/down, c cadence", athlete_note: c, planned_as: m?.session_key || null, load_in_model: l };
+  const today = localNow(await zone(env)).slice(0, 10), more = async f => { if (!(await garminOn(env))) return { missing: "Garmin is not connected" }; try { return await f(env, a, today); } catch (e) { return { missing: e.message }; } };   // the laps are there also when Garmin is not
+  const garmin = await more(I.details), course = withCourse ? await more(I.course) : undefined;
+  return { ...a, laps: a.laps ? JSON.parse(a.laps) : null, laps_keys: "d metres, t seconds, hr/mhr heart rate, p/np watts, v m/s, eg/el metres up/down, c cadence", athlete_note: c, planned_as: m?.session_key || null, load_in_model: l, garmin, ...(course ? { course } : {}) };
 }
 export async function activities(env, from, to) {
   if (!isDate(from) || !isDate(to)) throw new Refused("from and to are dates: YYYY-MM-DD");

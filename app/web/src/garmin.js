@@ -62,6 +62,13 @@ export async function garmin(env, ctx, path, params, { method = "GET", json: pay
   return txt ? JSON.parse(txt) : null;
 }
 
+/** the name that some addresses of Garmin need */
+export async function displayName(env, ctx) {
+  let who = await kvGet(env, "display_name");
+  if (!who) { who = (await garmin(env, ctx, "/userprofile-service/socialProfile"))?.displayName; if (!who) throw new Error("no Garmin display name"); await kvSet(env, "display_name", who); }
+  return who;
+}
+
 // ---------------------------------------------------------------- workouts
 const CALLS = 44;   // a request may ask 50 things of others for free. What is left over is cleaned up at the next sync
 /** g.calls counts what was asked of Garmin */

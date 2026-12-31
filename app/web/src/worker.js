@@ -11,7 +11,8 @@
 
 import { chat } from "./chat.js";
 import { kvGet, kvSet, nowIso } from "./docs.js";
-import { SPORT, client, garmin, loadTokens, moveTo } from "./garmin.js";
+import { SPORT, client, displayName, garmin, loadTokens, moveTo } from "./garmin.js";
+import { dayMore } from "./insight.js";
 import { cloud, foreign, who } from "./access.js";
 import { mcp } from "./mcp.js";
 import { ready, tidy, whilePlanIsQuiet } from "./coach.js";
@@ -151,11 +152,10 @@ async function syncGarmin(env, { force = false } = {}) {
 const HEALTH_FROM = "2026-09-01";
 async function syncHealth(env, ctx, { force = false } = {}) {
   const last = Number((await kvGet(env, "health_last")) || 0);
-  const oldest = (await kvGet(env, "health_oldest")) || null; // backfill walks backwards from today
+  const oldest = (await kvGet(env, "health_oldest_2")) || null; // backfill walks backwards from today. _2: once more over all days since health_more exists
   const backfillDone = oldest && oldest <= HEALTH_FROM;
   if (!force && backfillDone && Date.now() - last < 55 * 60e3) return { skipped: "fresh" };
-  let who = await kvGet(env, "display_name");
-  if (!who) { const p = await garmin(env, ctx, "/userprofile-service/socialProfile"); who = p?.displayName; if (!who) throw new Error("no Garmin display name"); await kvSet(env, "display_name", who); }
+  const who = await displayName(env, ctx);
   // one call at a time (token refresh must never race); a missing day is fine, a rate limit stops the run
   const g = (path, params) => garmin(env, ctx, path, params).catch(e => { if (/429|refresh/.test(e.message)) throw e; return null; });
   const today = localDate();
@@ -175,6 +175,7 @@ async function syncHealth(env, ctx, { force = false } = {}) {
       .bind(d, pick(sum, "restingHeartRate"), pick(sum, "averageStressLevel") > 0 ? sum.averageStressLevel : null, pick(sum, "bodyBatteryHighestValue"), pick(sum, "bodyBatteryLowestValue"), pick(sum, "totalSteps"),
         pick(dto, "sleepTimeSeconds"), pick(dto, "deepSleepSeconds"), pick(dto, "remSleepSeconds"), dto.sleepScores?.overall?.value ?? null,
         pick(h, "lastNightAvg"), pick(h, "weeklyAvg"), h.baseline?.balancedLow ?? null, h.baseline?.balancedUpper ?? null, pick(h, "status"), morning ? morning.score : null, nowIso()).run();
+    await env.DB.prepare("INSERT INTO health_more(date,body,updated_at) VALUES(?,?,?) ON CONFLICT(date) DO UPDATE SET body=excluded.body, updated_at=excluded.updated_at").bind(d, JSON.stringify(dayMore({ sum, sleep: sl, readiness: morning })), nowIso()).run();
   }
   // VO2max (run + bike) and weight come as ranges: one call each
   const from = addDays(today, -120);
@@ -190,7 +191,7 @@ async function syncHealth(env, ctx, { force = false } = {}) {
     await env.DB.prepare("INSERT INTO health (date,weight,updated_at) VALUES (?,?,?) ON CONFLICT(date) DO UPDATE SET weight=excluded.weight").bind(x.summaryDate, Math.round(kg / 10) / 100, nowIso()).run();
   }
   const newOldest = dates[dates.length - 1];
-  if (!oldest || newOldest < oldest) await kvSet(env, "health_oldest", newOldest);
+  if (!oldest || newOldest < oldest) await kvSet(env, "health_oldest_2", newOldest);
   await kvSet(env, "health_last", String(Date.now()));
   return { days: dates.length };
 }

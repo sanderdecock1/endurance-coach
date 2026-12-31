@@ -40,6 +40,11 @@ CREATE TABLE IF NOT EXISTS health (
   updated_at TEXT
 );
 
+-- More of a day from Garmin than fits the columns of health, as JSON (dayMore in src/insight.js)
+CREATE TABLE IF NOT EXISTS health_more (date TEXT PRIMARY KEY, body TEXT NOT NULL, updated_at TEXT);
+-- Answers of Garmin that are asked only when Claude needs them (src/insight.js). k: fitness:<day>, act:<activity id>, course:<activity id>. May be emptied at any time
+CREATE TABLE IF NOT EXISTS garmin_cache (k TEXT PRIMARY KEY, body TEXT NOT NULL, updated_at TEXT NOT NULL);
+
 -- Planned sessions the athlete moved to another day of the same week. session_key = the original plan key.
 CREATE TABLE IF NOT EXISTS moves (session_key TEXT PRIMARY KEY, to_date TEXT NOT NULL, garmin TEXT, updated_at TEXT);
 
