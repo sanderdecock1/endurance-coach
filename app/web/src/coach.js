@@ -45,10 +45,10 @@ export async function status(env) {
 }
 const brief = ({ key, title, start, min, load, rpe, result, skipped, done }) => ({ key, title, start, min, load, ...(rpe ? { rpe } : {}), ...(result ? { result } : {}), ...(skipped ? { skipped } : {}), done });
 /** a week with every step, and what is allowed in it. planning: the limits for a whole new week instead of a change */
-export async function week(env, date, planning = false) {
+export async function week(env, date, planning = false, daily = false) {
   const { T, ex, mon, now } = await look(env, date); needSeason(T);
-  const c = planning ? weekContext(T, ex, mon, now, true) : weekFacts(T, ex, mon, now);
-  const team = teamWeek(T, mon); return Object.fromEntries([...(team.length ? ["team"] : []), ...PICK, ...(planning ? ["can_change_from", "tests_this_week", "new_block", "next_week_starts_block", "questions_asked", "last_loads", "logged_activity_ids", "approved_week"] : ["did"])].map(k => [k, k === "team" ? team : c[k]]));
+  const c = daily ? { ...weekContext(T, ex, mon, now, false), did: ex.activities.filter(a => a.date >= mon && a.date <= plus(mon, 6)) } : planning ? weekContext(T, ex, mon, now, true) : weekFacts(T, ex, mon, now);
+  const team = teamWeek(T, mon); return Object.fromEntries([...(team.length ? ["team"] : []), ...PICK, ...(daily ? ["until", "growing", "did"] : []), ...(planning || daily ? ["can_change_from", "tests_this_week", "new_block", "next_week_starts_block", "questions_asked", "last_loads", "logged_activity_ids", "approved_week"] : ["did"])].map(k => [k, k === "team" ? team : c[k]]));
 }
 export async function activity(env, id) {
   const a = await env.DB.prepare("SELECT * FROM activities WHERE id=?").bind(Number(id) || 0).first(); if (!a) throw new Refused(`There is no activity ${id}. status and week give the numbers.`);
@@ -71,10 +71,13 @@ export async function propose(env, { week: date, summary, reason, changes, asked
 }
 const FILL = { approvals: [], thresholds: null, questions: [], loads: [], changes: [], log: {}, public_decision: null };
 /** the facts for a whole week. asks: the athlete sees it first. Somebody without any runs in the last weeks may then start with a run of 40 minutes */
-function weekContext(T, ex, mon, now, asks) { const c = context(T, ex, mon, now); if (asks) { c.asks = true; if (!(c.pain.calf > 3)) c.limits.long_run_min = Math.max(40, c.limits.long_run_min); } return c; }
+function weekContext(T, ex, mon, now, asks) { const c = asks ? context(T, ex, mon, now) : context(T, ex, mon, now, undefined, true); if (asks) { c.asks = true; if (!(c.pain.calf > 3)) c.limits.long_run_min = Math.max(40, c.limits.long_run_min); } return c; }
+/** the running week, planned daily: refused for what gets worse, not for what is already done or what the athlete chose */
+const asItIs = c => ({ ...FILL, week: c.week, summary: "Nothing changes in this week", log: {}, days: c.days.map(d => ({ date: d, sessions: c.planned_now.filter(q => q.date === d).map(q => ({ keep: q.key })) })) });
+function worse(now, before) { const shape = e => e.replace(/\d+(\.\d+)?/g, "#"), num = e => Number(/\d+(?:\.\d+)?/.exec(e)?.[0] ?? -1), old = new Map(before.map(e => [shape(e), e])); return now.filter(e => { const o = old.get(shape(e)); return !(o && (o === e || num(e) <= num(o))); }); }
 function wholeWeek(T, ex, mon, now, prop, asks) {
   const p = { ...FILL, ...prop, week: mon }, c = weekContext(T, ex, mon, now, asks);
-  let errors; try { errors = check(p, c, T); } catch (e) { errors = [`the week cannot be read (${e.name}: ${e.message})`]; }
+  let errors; try { errors = check(p, c, T); if (!asks && c.days[0] <= c.daily) errors = worse(errors, check(asItIs(c), { ...c, next_week_starts_block: null }, T)); } catch (e) { errors = [`the week cannot be read (${e.name}: ${e.message})`]; }
   return { p, c, errors };
 }
 const seen = c => stable(c.planned_now.map(q => [q.key, q.moved_by_athlete_to, q.session]));
@@ -119,8 +122,10 @@ async function carry(env, id, { T, c, w, moves = [], docs, more = [], loggedAs }
   return warn;
 }
 const planDocs = (T, c, extra = {}) => days => {
-  const plan = { ...T.plan, ...extra, days: [...T.plan.days.filter(d => !c.days.includes(d.date)), ...days].sort((a, b) => a.date < b.date ? -1 : 1) }, before = T.plan.days.filter(d => c.days.includes(d.date));
-  return { plan, ...(T.baseline[c.week] || !before.length ? {} : { ["baseline:" + c.week]: { days: before } }) };
+  // a week that grows day by day: a day that is not decided yet stays out of the plan, so it is not shown as a rest day
+  const had = new Set(T.plan.days.map(d => d.date)), known = d => d.sessions.length || had.has(d.date) || (c.daily ? d.date <= c.until : c.asks || !c.growing);
+  const plan = { ...T.plan, ...extra, ...(c.daily ? { daily: true } : {}), days: [...T.plan.days.filter(d => !c.days.includes(d.date)), ...days.filter(known)].sort((a, b) => a.date < b.date ? -1 : 1) }, before = T.plan.days.filter(d => c.days.includes(d.date));
+  return { plan, ...(T.baseline[c.week] || !before.length || c.growing ? {} : { ["baseline:" + c.week]: { days: before } }) };
 };
 async function carryChange(env, id, { prop, mark: was, asked }) {
   const { T, ex, now } = await look(env, prop.week), c = weekFacts(T, ex, prop.week, now, asked);
@@ -150,10 +155,11 @@ export const apply = (env, id) => locked(env, async () => {
   try { return { id: Number(id), ...await (c.kind === "week" ? carryWeek : carryChange)(env, Number(id), JSON.parse(c.body)) }; }
   catch (e) { await env.DB.prepare("UPDATE changes SET state='failed', note=?, updated_at=? WHERE id=? AND state='applying'").bind(e.message, nowIso(), Number(id)).run(); throw e; }
 });
-/** the Sunday check-in: planned and carried out in one go, inside the limits. Only when the athlete switched it on */
+/** the daily planning: one week, up to seven days from today, planned and carried out in one go, inside the limits. Only when the athlete switched it on */
 export async function planWeek(env, prop) {
   const { T, ex, mon, now } = await look(env, String(prop.week)); needSeason(T);
   if (T.config.auto_plan !== true) throw new Refused("Planning by itself is off. Use propose_week and ask the athlete, or let the athlete switch it on (save_setup, config.auto_plan = true).");
+  if (!prop.questions) prop = { ...prop, questions: (T.questions.asked || []).filter(q => q.week === mon).map(({ week, ...q }) => q) };   // yesterday's questions stay on the form
   const { p, errors } = wholeWeek(T, ex, mon, now, prop, false); if (errors.length) return { errors };
   return locked(env, async () => {
     const id = await keep(env, "week", p.summary, { prop: p }); await env.DB.prepare("UPDATE changes SET state='applying' WHERE id=?").bind(id).run();

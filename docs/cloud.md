@@ -24,7 +24,7 @@ An existing `~/.training` can come along: `python app/tools/to_cloud.py out.sql`
 ## How a change goes
 Claude proposes, the rules check it, you say yes, the workouts go to Garmin, the plan is saved in one step, and the old workouts go away. If Garmin or the database fails before the plan is saved, nothing changes. What is left behind on Garmin is cleaned up at the next sync. Every change of the plan or the settings can be undone, the newest first. Only workouts that this coach made and that are still called `AEC …` are ever removed.
 
-Planning on Sunday without asking works with a scheduled task in Claude that uses `plan_week`. It stays off until you ask your coach to switch it on (`auto_plan`).
+Planning without asking works with a scheduled task in Claude that runs every evening and uses `plan_week`: it looks at the last days, changes the coming days when there is a reason, and plans one day further, so there is always a plan for seven days ahead. Days after that stay open. It stays off until you ask your coach to switch it on (`auto_plan`). Fill in the check-in form on Sunday: without it the load does not go up.
 
 ## Not in the cloud version
 Zwift files, route loops, the 3D exercises and the chat on the dashboard itself. They stay in the local setup.

@@ -42,21 +42,24 @@ export function poolHours(config, mon) {
 }
 
 // ---------------------------------------------------------------- facts and limits
-/** ex: what /api/export gives. now: the athlete's local time, "YYYY-MM-DDTHH:MM:SS" */
-export function context(T, ex, mon, now, pool = poolHours(T.config, mon)) {
+/** ex: what /api/export gives. now: the athlete's local time, "YYYY-MM-DDTHH:MM:SS".
+    daily: for the daily planning (only in the cloud): recovery and pain as they are now, not as they were on Monday; and next week counts from the weeks that are really over */
+export function context(T, ex, mon, now, pool = poolHours(T.config, mon), daily = false) {
   const plan = T.plan, seas = T.season, W = week(mon), day = now.slice(0, 10), first = Number(now.slice(11, 13)) < 7 ? day : plus(day, 1);
   const cur = Object.fromEntries(plan.days.map(d => [d.date, d])), here = W.filter(x => cur[x]).map(x => cur[x]), approved = T.baseline?.[mon]?.days || here;
+  const growing = !!T.plan.daily && here.length > 0 && !cur[W[6]];   // planned day by day and not complete yet: what is there is no measure for the whole week
+  const seenTo = daily ? plus(day, 1) : mon, base = seenTo < mon ? seenTo : mon;
   const sess = approved.flatMap(d => d.sessions); let ref = null;
-  if (sess.length) ref = { minutes: sum(sess.map(s => s.duration_min)), load: sum(sess.map(s => s.load)), swim_m: sum(sess.filter(s => s.sport === "swim").map(metres)), long_run_min: max(sess.filter(s => s.sport === "run").map(s => s.duration_min)) };
-  const forms = new Map((ex.checkins || []).map(c => [c.week, c])), form = forms.get(plus(mon, -7)) || null;
-  const acts = ex.activities, H = (ex.health || []).filter(h => h.date < mon), notes = (ex.comments || []).filter(c => (c.updated_at || "").slice(0, 10) >= plus(mon, -7));
+  if (sess.length && !growing) ref = { minutes: sum(sess.map(s => s.duration_min)), load: sum(sess.map(s => s.load)), swim_m: sum(sess.filter(s => s.sport === "swim").map(metres)), long_run_min: max(sess.filter(s => s.sport === "run").map(s => s.duration_min)) };
+  const forms = new Map((ex.checkins || []).map(c => [c.week, c])), form = forms.get(plus(mon, -7)) || null, lastForm = form || (daily && day < mon && forms.get(plus(mon, -14))) || null;   // the form of this week is filled in on Sunday
+  const acts = ex.activities, H = (ex.health || []).filter(h => h.date < seenTo), notes = (ex.comments || []).filter(c => (c.updated_at || "").slice(0, 10) >= plus(base, -7));
   const sportOf = Object.fromEntries(acts.map(a => ["act:" + a.id, a.sport]));
   // pain: the form, or a later note under a run or a swim
-  const pain = (field, sport) => max([form?.[field] || 0, ...notes.filter(c => c.pain && (sportOf[c.target] || c.target.split(":").at(-2)) === sport && c.updated_at.slice(0, 10) >= plus(mon, -3)).map(c => c.pain)]);
+  const pain = (field, sport) => max([form?.[field] || 0, ...notes.filter(c => c.pain && (sportOf[c.target] || c.target.split(":").at(-2)) === sport && c.updated_at.slice(0, 10) >= plus(seenTo, -3)).map(c => c.pain)]);
   const calf = pain("calf", "run"), shoulder = pain("shoulder", "swim");
   // recovery: one weak sign = careful, two = poor. Never on a single number.
   const signs = [], hv = H.filter(h => h.hrv_weekly && h.hrv_lo).slice(-3);
-  if (hv.length === 3 && hv.at(-1).date >= plus(mon, -4) && hv.every(h => h.hrv_weekly < h.hrv_lo)) signs.push("7-day HRV below the normal range three days running");
+  if (hv.length === 3 && hv.at(-1).date >= plus(seenTo, -4) && hv.every(h => h.hrv_weekly < h.hrv_lo)) signs.push("7-day HRV below the normal range three days running");
   const rh = H.filter(h => h.rhr).map(h => h.rhr), before = rh.slice(-31, -3).sort((a, b) => a - b);
   if (rh.length >= 14 && sum(rh.slice(-3)) / 3 >= before[before.length >> 1] + 5) signs.push("resting HR 5 or more above normal");
   const sl = H.slice(-7).filter(h => h.sleep_s).map(h => h.sleep_s / 3600);
@@ -65,10 +68,10 @@ export function context(T, ex, mon, now, pool = poolHours(T.config, mon)) {
   if (form && (form.sleep ?? 3) <= 1) signs.push("the athlete rated sleep 1 out of 5");
   const recovery = signs.length >= 2 ? "poor" : signs.length ? "careful" : "good";
   // what the last weeks really were
-  const past = acts.filter(a => a.date < mon), run21 = past.filter(a => a.sport === "run" && a.date >= plus(mon, -21)).map(a => a.duration_s / 60), sw = {};
+  const past = acts.filter(a => a.date < mon), run21 = past.filter(a => a.sport === "run" && a.date >= plus(base, -21)).map(a => a.duration_s / 60), sw = {};
   for (const a of past) if (a.sport === "swim") { const k = monday(a.date); sw[k] = (sw[k] || 0) + (a.distance_m || 0); }
   const course = seas.course || {}, dry = Object.keys(course).length > 0 && !course.swim_m && !Object.keys(sw).length;   // a race without swimming, and never in the pool
-  const lw = (T.daily || []).filter(r => plus(mon, -21) <= r.date && r.date < mon), avg = roomBeside(T, mon, lw, sum(lw.map(r => Number(r.load))) / 3);
+  const lw = (T.daily || []).filter(r => plus(base, -21) <= r.date && r.date < base), avg = roomBeside(T, mon, lw, sum(lw.map(r => Number(r.load))) / 3);
   const wk = m => Math.floor(daysBetween(seas.start, m) / 7), phase = m => seas.phases.find(p => p.from <= wk(m) && wk(m) <= p.to) || null;
   const ph = phase(mon), nx = phase(plus(mon, 7)), newBlock = !!(ph && ph.from === wk(mon) && !ref), pw = {};
   for (const d of plan.days) if (plus(mon, -28) <= d.date && d.date < mon) { const a = pw[monday(d.date)] ??= [0, 0]; a[0] += sum(d.sessions.map(s => s.duration_min)); a[1] += sum(d.sessions.map(s => s.load)); }
@@ -76,7 +79,7 @@ export function context(T, ex, mon, now, pool = poolHours(T.config, mon)) {
   const lim = { minutes: ref ? ref.minutes : round(Number(seas.sketch?.[wk(mon)] ?? 8) * 60), load: null, ramp: MAX_RAMP };
   if (!ref && newBlock) lim.without_block_ok = { minutes: top[0], load: round(top[1]) };
   if (form && form.hours !== null && form.hours !== undefined) lim.minutes = round(form.hours * 60);
-  if (!form) lim.load = ref ? ref.load : round(Math.min(top[1], avg || top[1]));
+  if (!lastForm) lim.load = ref ? ref.load : round(Math.min(top[1], avg || top[1]));
   if (recovery === "poor") { const c = round(POOR_CUT * (ref ? ref.load : top[1])); lim.load = Math.min(c, lim.load || c); }
   lim.long_run_min = round(Math.max(ref ? ref.long_run_min : 0, max(run21) + LONG_PLUS)); lim.swim_m = round(Math.max(ref ? ref.swim_m : 0, SWIM_PLUS * max(Object.values(sw)), ref || dry ? 0 : 3000));
   if (calf > PAIN_OK) lim.long_run_min = Math.min(40, lim.long_run_min);
@@ -88,7 +91,7 @@ export function context(T, ex, mon, now, pool = poolHours(T.config, mon)) {
     session_notes: notes, recovery, recovery_signs: signs, pain: { calf, shoulder }, limits: lim, approved_week: ref,
     planned_now: keyed(here).map(([k, d, s]) => ({ key: k, date: d, on_garmin: k in ids, test: isTest(s), moved_by_athlete_to: moves[k] || null, session: s })),
     tests_this_week: keyed(approved).filter(([, , s]) => isTest(s)).map(([k]) => k), pool: pool?.length ? Object.fromEntries(W.map((d, i) => [d, { 50: pool[i][0], 25: pool[i][1], note: pool[i][2] }])) : null,
-    thresholds: plan.thresholds, phase: ph, hours_range: seas.range?.[wk(mon)] ?? null, new_block: newBlock, next_week_starts_block: nx && nx.from === wk(plus(mon, 7)) ? nx : null,
+    thresholds: plan.thresholds, phase: ph, hours_range: seas.range?.[wk(mon)] ?? null, ...(growing ? { growing } : {}), ...(daily ? { daily: day, until: W[6] < plus(day, 7) ? W[6] : plus(day, 7) } : {}), new_block: newBlock, next_week_starts_block: nx && nx.from === wk(plus(mon, 7)) ? nx : null,
     questions_asked: asked.slice(-12), last_loads: lw.slice(-20), logged_activity_ids: (T.daily || []).filter(r => r.activity_id).map(r => r.activity_id),
   };
 }
@@ -154,6 +157,7 @@ export function check(prop, ctx, T) {
   if (lr > L.long_run_min) bad(`longest run ${lr} min, the limit is ${L.long_run_min}`);
   if (sm > L.swim_m) bad(`${round(sm)} m of swimming, the limit is ${L.swim_m}`);
   const r = ramp(ctx, prop, days, T); if (r > L.ramp) bad(`fitness would rise by ${round(r, 1).toFixed(1)} points, the limit is ${L.ramp.toFixed(1)}`);
+  if (ctx.daily) for (const d of prop.days) if (d.date > ctx.until && d.sessions.some(s => !s.keep)) bad(`${d.date} is too far ahead: plan up to ${ctx.until}, and leave the days after it empty`);
   for (const [k, , s] of K) {
     const r = raw[k], n = `${k} (${s.title})`;
     if (!(s.duration_min > 0 && s.duration_min <= 480 && s.load >= 0 && s.load <= 500)) bad(`${n}: duration or load is not possible`);
@@ -246,7 +250,13 @@ export function ramp(ctx, prop, days, T) {
   for (const x of prop.loads || []) if (x.date <= sun) { const d = act[x.date] ??= {}; d[x.sport] = (d[x.sport] || 0) + Number(x.load); }
   for (const d of days) for (const s of d.sessions) { const p = pl[d.date] ??= {}; p[s.sport] = (p[s.sport] || 0) + s.load; }
   for (const s of teamWeek(T, ctx.week)) { const p = pl[s.date] ??= {}; p.other = (p.other || 0) + s.load; }
+  if (ctx.daily) {   // the days between today and that Monday are not done yet: count them as planned
+    const add = (date, sport, v) => { if (date > ctx.daily && date <= sun) { const d = act[date] ??= {}; d[sport] = (d[sport] || 0) + v; } };
+    for (const d of T.plan.days) for (const s of d.sessions) add(d.date, s.sport, s.load);
+    for (const s of teamWeek(T, plus(ctx.week, -7))) add(s.date, "other", s.load);
+  }
   const rows = compute(act, pl, 0, 0, sun), at = Object.fromEntries(rows.map(r => [r.date, r.ctl]));
+  if (ctx.daily) return max(week(ctx.week).filter(d => d in at).map(d => at[d] - (at[sun] || 0)));   // half a week must not start too hard either
   return (at[plus(ctx.week, 6)] || rows.at(-1)?.ctl || 0) - (at[sun] || 0);   // no history at all: from zero
 }
 
