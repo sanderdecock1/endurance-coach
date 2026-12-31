@@ -37,7 +37,7 @@ export async function status(env) {
     recent_activities: ex.activities.filter(a => a.date >= plus(today, -10)).map(({ id, date, sport, name, duration_s, distance_m, avg_hr, norm_power, elev_gain, training_load }) => ({ id, date, sport, name, min: Math.round(duration_s / 60), km: distance_m ? round(distance_m / 1000, 2) : null, avg_hr, norm_power, elev_gain, garmin_load: training_load })),
     not_in_load: ex.activities.filter(a => a.date >= plus(today, -28) && !T.daily.some(r => String(r.activity_id) === String(a.id))).map(a => a.id),
     health: ex.health.slice(-7).map(({ date, rhr, hrv, hrv_weekly, hrv_lo, hrv_hi, sleep_s, sleep_score, stress, bb_hi, readiness, weight }) => ({ date, rhr, hrv, hrv_weekly, hrv_lo, hrv_hi, sleep_h: sleep_s ? round(sleep_s / 3600, 1) : null, sleep_score, stress, battery_high: bb_hi, readiness, weight })),
-    changes, notes: notes.reverse(), background: Object.fromEntries(texts.map(t => [t.path, t.body])),
+    last_runs: await lastRuns(env, today), changes, notes: notes.reverse(), background: Object.fromEntries(texts.map(t => [t.path, t.body])),
   };
   if (T.season.start) { const c = weekFacts(T, ex, mon, now); out.this_week = c.planned_now.map(q => ({ key: q.key, day: q.day, title: q.session.title, min: q.session.duration_min, load: q.session.load, done: q.done, on_garmin: q.on_garmin })); out.recovery = c.recovery; out.recovery_signs = c.recovery_signs; }
   out.next_week = T.plan.days.filter(d => d.date >= plus(mon, 7) && d.date < plus(mon, 14)).flatMap(d => d.sessions.map(s => ({ day: d.date, title: s.title, min: s.duration_min, load: s.load })));
@@ -49,12 +49,22 @@ const brief = ({ key, title, start, min, load, rpe, result, skipped, done }) => 
 export async function week(env, date, planning = false, daily = false) {
   const { T, ex, mon, now } = await look(env, date); needSeason(T);
   const c = daily ? { ...weekContext(T, ex, mon, now, false), did: ex.activities.filter(a => a.date >= mon && a.date <= plus(mon, 6)) } : planning ? weekContext(T, ex, mon, now, true) : weekFacts(T, ex, mon, now);
-  const garmin = planning || daily ? await fitness(env).catch(e => ({ missing: e.message })) : null;   // planning goes on without it
-  const team = teamWeek(T, mon); return { ...Object.fromEntries([...(team.length ? ["team"] : []), ...PICK, ...(daily ? ["until", "growing", "did"] : []), ...(planning || daily ? ["can_change_from", "tests_this_week", "new_block", "next_week_starts_block", "questions_asked", "last_loads", "logged_activity_ids", "approved_week"] : ["did"])].map(k => [k, k === "team" ? team : c[k]])), ...(garmin ? { garmin_fitness: garmin } : {}) };
+  const garmin = planning || daily ? await fitness(env).catch(e => ({ missing: e.message })) : null, runs = planning || daily ? await lastRuns(env, now.slice(0, 10), true) : null;   // planning goes on without it
+  const team = teamWeek(T, mon); return { ...Object.fromEntries([...(team.length ? ["team"] : []), ...PICK, ...(daily ? ["until", "growing", "did"] : []), ...(planning || daily ? ["can_change_from", "tests_this_week", "new_block", "next_week_starts_block", "questions_asked", "last_loads", "logged_activity_ids", "approved_week"] : ["did"])].map(k => [k, k === "team" ? team : c[k]])), ...(runs ? { last_runs: runs } : {}), ...(garmin ? { garmin_fitness: garmin } : {}) };
 }
 /** Garmin's own numbers beside the model, asked when they are needed */
 export async function fitness(env) { if (!(await garminOn(env))) throw new Refused("Garmin is not connected yet."); return I.fitness(env, await zone(env)); }
 export const health = I.health;
+/** the last two runs, however long ago, with everything the athlete said about them: with the run, with the planned session, in the Garmin app (withGarmin) and in the log since */
+export async function lastRuns(env, today, withGarmin = false) {
+  const runs = (await all(env.DB.prepare("SELECT a.id, a.date, a.start_local, a.name, a.sport, a.avg_power, a.norm_power, round(a.duration_s/60) min, round(a.distance_m/1000,2) km, m.session_key FROM activities a LEFT JOIN matches m ON m.activity_id=a.id WHERE a.sport='run' AND a.date<=? ORDER BY a.start_local DESC LIMIT 2").bind(today))).reverse(); if (!runs.length) return { runs: [], log_since: [] };
+  const out = await Promise.all(runs.map(async a => {
+    const said = await all(env.DB.prepare("SELECT target, text, rpe, pain, updated_at FROM comments WHERE target=?1 OR target='plan:'||?2 OR (?2 IS NULL AND (target LIKE 'plan:'||?3||':run:%' AND substr(target,6) NOT IN (SELECT session_key FROM moves WHERE to_date<>?3) OR substr(target,6) IN (SELECT session_key FROM moves WHERE to_date=?3 AND session_key LIKE '%:run:%')))").bind("act:" + a.id, a.session_key, a.date));
+    const g = withGarmin && await garminOn(env) ? await I.details(env, a, today).catch(() => null) : null, inGarmin = g && (g.description || g.felt) ? { description: g.description, ...g.felt } : null;
+    return { id: a.id, date: a.date, name: a.name, min: a.min, km: a.km, said, ...(inGarmin ? { said_in_garmin: inGarmin } : {}) };
+  }));
+  return { runs: out, log_since: await all(env.DB.prepare("SELECT at, text FROM log WHERE kind='note' AND at>=? ORDER BY id DESC LIMIT 10").bind(plus(runs[0].date, -1))) };
+}
 export async function activity(env, id, withCourse = false) {
   const a = await env.DB.prepare("SELECT * FROM activities WHERE id=?").bind(Number(id) || 0).first(); if (!a) throw new Refused(`There is no activity ${id}. status and week give the numbers.`);
   const [c, m, l] = await Promise.all([env.DB.prepare("SELECT text,rpe,pain FROM comments WHERE target=?").bind("act:" + a.id).first(), env.DB.prepare("SELECT session_key FROM matches WHERE activity_id=?").bind(a.id).first(), env.DB.prepare("SELECT load, method, note FROM loads WHERE activity_id=?").bind(String(a.id)).first()]);

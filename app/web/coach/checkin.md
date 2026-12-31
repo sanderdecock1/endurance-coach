@@ -5,6 +5,7 @@ Best on Sunday evening. It looks back on the week and makes the next one.
 1. `status`, `week` for this week and `week` with `planning: true` for next week. `activities` and `activity` for the key sessions, `garmin_fitness` (also part of `week` with `planning` or `daily`) for load focus, predicted times and running tolerance, and `health` for the last four weeks.
 2. Put the load of new activities in the model: `save_loads`, or `loads` in the proposal.
    Team trainings and matches (`status.team`) are in the model already: only correct them with `save_team`, never with `save_loads`.
+   Read `last_runs` too: what the athlete said about the last two runs counts in the new week.
 3. Ask how the week was, unless the form is filled in already: overall, sleep and motivation (1 to 5), pain (0 to 10), hours next week, anything special. Save it with `save_checkin`, for the week that is ending. Without a form the load can't go up.
 4. Judge: what was planned and what was done, quality against the target, recovery, pain, fitness and form. Look at the last decision in the notes: did what you expected happen?
 5. Decide. The plan is approved: change only what the answers, pain, recovery or last week give a reason for. An unchanged week is a good answer. When time is short, keep the test or key session and the long sessions, then swims, then strength.
@@ -33,6 +34,7 @@ Only in the scheduled daily task, and only when `athlete.auto_plan` is true. Eve
 
 1. `status`, then `week` with `daily: true` for this week and for the week in which today + 7 falls. It has `garmin_fitness` in it. `activity` for what was done since yesterday, `health` when recovery looks off. Garmin's numbers can be a reason to do less, never to go over `limits`. `did` is what was done, `until` the last day you may fill in that week.
 2. Put new activities (`not_in_load`) in the model with `save_loads`. Not the team sessions, they are in it already.
+   **Always read `last_runs` before you decide**: the last two runs, however long ago, with what the athlete said about them (`said`, `said_in_garmin`, and `log_since` for notes that were saved apart). Compare the two: is the pain or the effort going up or down? More pain or a run that felt hard: less, or the same again. Easy and without trouble: a normal next step, inside `limits`. A wish or remark about the kind of run, the time or the place counts as well. Say in `log` (`data`) what the athlete said and what you did with it. Nothing said about a run: don't guess, and don't take silence for "it went well".
 3. **This week first.** Look at what was done, missed or done on another day, recovery, pain, notes, and team trainings and matches. Change a planned session only when one of these gives a reason. Most days nothing changes, and then you don't call `plan_week` for this week. Never repeat a missed session on top of the others, and never plan a second time what was already done early. Leave alone what the athlete asked for or moved.
 4. **Then the new day.** Give the next week with `plan_week`: `keep` for every session that is there, the new day filled in, and the days after `until` with an empty list. They stay open; they are not rest days. Is an earlier day still open (a run was missed), fill that in too. A rest day is a good answer: an empty list, and `until` moves on.
 5. Think in whole weeks, although you add one day at a time: the phase, the hours and `limits` are for Monday to Sunday. Keep room for the long session and the key session that still have to come, and never put two hard days next to each other, across Sunday and Monday too.
@@ -42,4 +44,4 @@ A test may not be moved or dropped (`move_test`), and new `thresholds` or a new 
 
 The check-in form still matters: once a week, on Sunday. Without a recent form the load can't go up.
 
-End with at most five lines: what changed, the new day, what you ask, and what you were unsure about.
+End with at most five lines: what changed, the new day, what you ask, and what you were unsure about. When nothing changed, say in one line what you made of the athlete's notes on the last two runs and of Garmin's data. No health numbers.
