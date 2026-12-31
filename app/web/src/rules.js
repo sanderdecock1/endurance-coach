@@ -2,6 +2,7 @@
 // The JavaScript twin of the pure part of app/tools/coachweek.py. Change both; tests/test_rules.mjs compares every answer and every message.
 // T is the state of the athlete: {config, plan, ids, season, questions, daily, planned, baseline: {monday: …}, suggested: {monday: …}}
 import { plus, weekday, monday, daysBetween, round, readLoads, compute } from "./pmc.js";
+import { roomBeside, teamWeek } from "./team.js";   // only in the cloud: without team sessions both change nothing
 
 export const SPORT_IDS = { swim: [4, "swimming"], bike: [2, "cycling"], run: [1, "running"], strength: [5, "strength_training"] };
 const SPORTS4 = Object.keys(SPORT_IDS), HARD = ["ss", "z4", "test"];   // z5 counts only when it lasts: strides are not a hard run
@@ -67,7 +68,7 @@ export function context(T, ex, mon, now, pool = poolHours(T.config, mon)) {
   const past = acts.filter(a => a.date < mon), run21 = past.filter(a => a.sport === "run" && a.date >= plus(mon, -21)).map(a => a.duration_s / 60), sw = {};
   for (const a of past) if (a.sport === "swim") { const k = monday(a.date); sw[k] = (sw[k] || 0) + (a.distance_m || 0); }
   const course = seas.course || {}, dry = Object.keys(course).length > 0 && !course.swim_m && !Object.keys(sw).length;   // a race without swimming, and never in the pool
-  const lw = (T.daily || []).filter(r => plus(mon, -21) <= r.date && r.date < mon), avg = sum(lw.map(r => Number(r.load))) / 3;
+  const lw = (T.daily || []).filter(r => plus(mon, -21) <= r.date && r.date < mon), avg = roomBeside(T, mon, lw, sum(lw.map(r => Number(r.load))) / 3);
   const wk = m => Math.floor(daysBetween(seas.start, m) / 7), phase = m => seas.phases.find(p => p.from <= wk(m) && wk(m) <= p.to) || null;
   const ph = phase(mon), nx = phase(plus(mon, 7)), newBlock = !!(ph && ph.from === wk(mon) && !ref), pw = {};
   for (const d of plan.days) if (plus(mon, -28) <= d.date && d.date < mon) { const a = pw[monday(d.date)] ??= [0, 0]; a[0] += sum(d.sessions.map(s => s.duration_min)); a[1] += sum(d.sessions.map(s => s.load)); }
@@ -244,6 +245,7 @@ export function ramp(ctx, prop, days, T) {
   const sun = plus(ctx.week, -1), act = readLoads((T.daily || []).filter(r => r.date <= sun)), pl = {};
   for (const x of prop.loads || []) if (x.date <= sun) { const d = act[x.date] ??= {}; d[x.sport] = (d[x.sport] || 0) + Number(x.load); }
   for (const d of days) for (const s of d.sessions) { const p = pl[d.date] ??= {}; p[s.sport] = (p[s.sport] || 0) + s.load; }
+  for (const s of teamWeek(T, ctx.week)) { const p = pl[s.date] ??= {}; p.other = (p.other || 0) + s.load; }
   const rows = compute(act, pl, 0, 0, sun), at = Object.fromEntries(rows.map(r => [r.date, r.ctl]));
   return (at[plus(ctx.week, 6)] || rows.at(-1)?.ctl || 0) - (at[sun] || 0);   // no history at all: from zero
 }

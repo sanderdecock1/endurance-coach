@@ -19,8 +19,9 @@ export function dataJs(T, drills, now) {
   const LIB = Object.entries(drills || {}).filter(([k]) => k !== "_about").map(([k, v]) => [k, v, new RegExp(`(?<![a-z])(${v.aliases.map(a => a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![a-z])`)]), used = {};
   for (const day of plan.days) {
     const ss = day.sessions; for (const s of ss) if (s.sport === "swim") drillTags(s.steps || [], LIB, used);
-    let kcal = BASE + sum(ss.map(kcalOf)); const carbs = Math.max((kcal - PRO * 4 - FAT * 9) / 4, 3.5 * KG), g = carbs / KG; kcal = PRO * 4 + FAT * 9 + carbs * 4;
-    day.nutrition = { kcal: round(kcal / 10) * 10, carbs_g: round(carbs / 10) * 10, carb_g_per_kg: round(g, 1), protein_g: PRO, fat_g: FAT, day_type: !ss.length ? "Rest" : g >= 7 ? "Heavy" : g >= 4.5 ? "Moderate" : "Easy" };
+    const team = (T.teamDays || []).filter(x => x.date === day.date && !x.skipped);
+    let kcal = BASE + sum(ss.map(kcalOf)) + sum(team.map(x => 5 * x.min)); const carbs = Math.max((kcal - PRO * 4 - FAT * 9) / 4, 3.5 * KG), g = carbs / KG; kcal = PRO * 4 + FAT * 9 + carbs * 4;
+    day.nutrition = { kcal: round(kcal / 10) * 10, carbs_g: round(carbs / 10) * 10, carb_g_per_kg: round(g, 1), protein_g: PRO, fat_g: FAT, day_type: !ss.length && !team.length ? "Rest" : g >= 7 ? "Heavy" : g >= 4.5 ? "Moderate" : "Easy" };
     const f = ss.filter(s => s.fueling).map(s => `${s.title.split(" — ")[0]}: ${s.fueling}`); if (f.length) day.nutrition.in_session = f.join("; ");
   }
   return js("COACH_DATA", {
@@ -29,6 +30,7 @@ export function dataJs(T, drills, now) {
     zones: { bike: FTP ? `Z1 <${round(FTP * .55)} W · Z2 ${round(FTP * .65)}–${round(FTP * .72)} W · SS ${round(FTP * .88)}–${round(FTP * .92)} W · FTP ${FTP} W` : "FTP: set after the bike test", run: `Easy HR ${E0}–${E1} · Threshold HR ${LT} (~${TP}/km)`, swim: CSS ? `CSS ${CSS} per 100 m` : "CSS: set after the swim test" },
     nutrition_plan: { goal: CF.nutrition_goal || "Maintain / performance", bodyweight_kg: KG }, links: [{ label: "PB leaderboard", href: "leaderboard.html", icon: "🏆" }, { label: "Weekly reports", href: "reports.html", icon: "📋" }],
     days: plan.days, drills: Object.fromEntries(Object.entries(used).map(([k, v]) => [k, Object.fromEntries(["name", "how", "focus", "tip"].map(q => [q, v[q]]))])), decisions: T.decisions,
+    team: T.teamDays?.filter(x => !x.skipped).map(({ key, date, sport, kind, title, start, min, load, opponent, home, place, result, set_scores, note, done }) => ({ key, date, sport, kind, title, start, min, load, opponent, home, place, result, set_scores, note, done })),
   });
 }
 export function pmcJs(T, today, seed = 0) {

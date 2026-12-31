@@ -4,6 +4,7 @@ Best on Sunday evening. It looks back on the week and makes the next one.
 
 1. `status`, `week` for this week and `week` with `planning: true` for next week. `activities` and `activity` for the key sessions.
 2. Put the load of new activities in the model: `save_loads`, or `loads` in the proposal.
+   Team trainings and matches (`status.team`) are in the model already: only correct them with `save_team`, never with `save_loads`.
 3. Ask how the week was, unless the form is filled in already: overall, sleep and motivation (1 to 5), pain (0 to 10), hours next week, anything special. Save it with `save_checkin`, for the week that is ending. Without a form the load can't go up.
 4. Judge: what was planned and what was done, quality against the target, recovery, pain, fitness and form. Look at the last decision in the notes: did what you expected happen?
 5. Decide. The plan is approved: change only what the answers, pain, recovery or last week give a reason for. An unchanged week is a good answer. When time is short, keep the test or key session and the long sessions, then swims, then strength.

@@ -3,6 +3,7 @@ import { all, facts, kvGet, kvSet, loadState, localNow, logRow, nowIso, planned,
 import { check, context, isTest, keyed, ramp, resolve, todo, workout, execFlat } from "./rules.js";
 import { checkChange, mark, stable, weekFacts } from "./change.js";
 import { compute, isDate, monday, plus, readLoads, round, summarize } from "./pmc.js";
+import { mergeTeam, teamSessions, teamWeek } from "./team.js";
 import { client, drop, moveTo, put, states, sweep } from "./garmin.js";
 
 const sum = a => a.reduce((x, y) => x + y, 0), mins = days => sum(days.flatMap(d => d.sessions.map(s => s.duration_min))), load = days => round(sum(days.flatMap(d => d.sessions.map(s => s.load))));
@@ -39,13 +40,15 @@ export async function status(env) {
   };
   if (T.season.start) { const c = weekFacts(T, ex, mon, now); out.this_week = c.planned_now.map(q => ({ key: q.key, day: q.day, title: q.session.title, min: q.session.duration_min, load: q.session.load, done: q.done, on_garmin: q.on_garmin })); out.recovery = c.recovery; out.recovery_signs = c.recovery_signs; }
   out.next_week = T.plan.days.filter(d => d.date >= plus(mon, 7) && d.date < plus(mon, 14)).flatMap(d => d.sessions.map(s => ({ day: d.date, title: s.title, min: s.duration_min, load: s.load })));
+  if (T.teamDays) out.team = { sport: T.team.sport, not_on_garmin: true, load_last_28_days: round(sum(T.teamDays.filter(s => s.done && s.date > plus(today, -28)).map(s => s.load))), last: T.teamDays.filter(s => s.date <= today && s.date > plus(today, -28)).map(brief), next: T.teamDays.filter(s => !s.done && s.date >= today && (s.kind === "match" || s.date < plus(today, 14))).map(brief) };
   return out;
 }
+const brief = ({ key, title, start, min, load, rpe, result, skipped, done }) => ({ key, title, start, min, load, ...(rpe ? { rpe } : {}), ...(result ? { result } : {}), ...(skipped ? { skipped } : {}), done });
 /** a week with every step, and what is allowed in it. planning: the limits for a whole new week instead of a change */
 export async function week(env, date, planning = false) {
   const { T, ex, mon, now } = await look(env, date); needSeason(T);
   const c = planning ? weekContext(T, ex, mon, now, true) : weekFacts(T, ex, mon, now);
-  return Object.fromEntries([...PICK, ...(planning ? ["can_change_from", "tests_this_week", "new_block", "next_week_starts_block", "questions_asked", "last_loads", "logged_activity_ids", "approved_week"] : ["did"])].map(k => [k, c[k]]));
+  const team = teamWeek(T, mon); return Object.fromEntries([...(team.length ? ["team"] : []), ...PICK, ...(planning ? ["can_change_from", "tests_this_week", "new_block", "next_week_starts_block", "questions_asked", "last_loads", "logged_activity_ids", "approved_week"] : ["did"])].map(k => [k, k === "team" ? team : c[k]]));
 }
 export async function activity(env, id) {
   const a = await env.DB.prepare("SELECT * FROM activities WHERE id=?").bind(Number(id) || 0).first(); if (!a) throw new Refused(`There is no activity ${id}. status and week give the numbers.`);
@@ -243,4 +246,11 @@ export const saveSetup = (env, { summary, config, thresholds, season, ...rest })
   if (E.length) return { errors: E }; if (!Object.keys(docs).length) throw new Refused("There is nothing to save.");
   const id = await save(env, { kind: "setup", summary: String(summary || "Settings").slice(0, 140) }, docs, [logRow(env, "setup", `Saved: ${Object.keys(docs).join(", ")}`)]); if (tz) await kvSet(env, "tz", tz);
   return { id, saved: Object.keys(docs), missing: ready({ ...T, ...docs }) };
+});
+/** trainings and matches of a team sport, which are not on Garmin. Can be undone */
+export const saveTeam = (env, { summary, ...a }) => locked(env, async () => {
+  const T = await loadState(env, []), r = mergeTeam(T.team, a); if (r.errors) return r;
+  if (!a.sessions?.length && !a.weekly && !a.remove?.length) throw new Refused("There is nothing to save: give sessions, weekly or remove.");
+  const now = localNow(await zone(env)), today = now.slice(0, 10), id = await save(env, { kind: "setup", summary: String(summary || "Team sessions").slice(0, 140) }, { team: r.team }), all = teamSessions(r.team, now);
+  return { id, sport: r.team.sport, sessions: all.length, done: all.filter(s => s.done).length, load_done: round(sum(all.filter(s => s.done).map(s => s.load))), next: all.filter(s => !s.done && !s.skipped && s.date >= today).slice(0, 5).map(brief), load: form(await loadState(env, []), today) };
 });

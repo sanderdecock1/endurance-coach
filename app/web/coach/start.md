@@ -34,6 +34,15 @@ Never say that something changed before `apply_change` said so. Moving a test co
 
 Save with `save_note` what you should still know next month: how something felt, a decision, an agreement. Pain or effort that belongs to an activity goes with that activity (`target`).
 
+## A team sport beside the plan
+Volleyball, football and the like are often not on Garmin. They are kept with `save_team` and never become a session of the plan or a workout on the watch. `status.team` has the last and the next ones, `week.team` those of that week.
+- They count in fitness, fatigue and the rise of fitness, not in the planned minutes. A session counts as done once it is over. Somebody who was not there: `skipped: true`. How hard it was: `rpe`. Fewer sets than the team played: `sets`.
+- The load is an estimate (minutes × effort ÷ 12). Say so when it matters.
+- Treat a match or training as one of the harder days: jumping and sprinting load the same legs. Nothing hard and no long run on that day or the day after a late evening. When a match falls on a running day, move the run or make it short and easy. Look two weeks ahead for matches on unusual days.
+- It keeps the athlete fit, but it is no running: it is never a reason for a longer run or more running minutes.
+- In the check-in: ask whether the athlete was there, how hard it was and how the legs were the day after. Save the result of a match.
+- Titles, places and notes there are shown on the dashboard: no health data.
+
 ## Private and public
 Titles, purpose, notes, steps, summaries and `public_decision` are shown on the dashboard and on the watch: no health data, pain, sleep, HRV or the athlete's own words there. `reason`, `log`, `changes` and notes are private.
 

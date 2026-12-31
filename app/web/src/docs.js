@@ -1,6 +1,7 @@
 // The memory of the coach in D1: what the local setup keeps as files in ~/.training. Every change keeps the documents as they were, so it can be undone.
+import { addTeam } from "./team.js";
 export const TEXTS = ["profile", "injuries", "preferences", "race_calendar", "facilities", "nutrition"];
-const JSONS = ["config", "plan", "ids", "season", "questions", "decisions"];
+const JSONS = ["config", "plan", "ids", "season", "questions", "decisions", "team"];
 const EMPTY = {   // the same start as templates/
   config: { name: null, coach_name: "Coach Puckie", tone: "Mentor", sex: null, birth_year: null, height_cm: null, weight_kg: null, protein_g: null, fat_g: null, nutrition_goal: "Maintain / performance", goal: null, races: [], place: null, pool: null },
   plan: { block: "Getting started", ftp: null, thresholds: { ftp: null, lthr: null, easy_hr: [null, null], threshold_pace: null, css: null }, days: [] },
@@ -37,12 +38,12 @@ export async function withLock(env, name, seconds, fn, { wait = 0, busy = "Anoth
 /** the state that the rules work with. mondays: the weeks whose first plan (baseline) and suggestions are needed; null = all suggestions, for the dashboard */
 export async function loadState(env, mondays = null) {
   const extra = mondays ? mondays.flatMap(m => ["baseline:" + m, "suggested:" + m]) : [], want = [...JSONS, ...extra];
-  const [docs, loads] = await env.DB.batch([
+  const [docs, loads, tz] = await env.DB.batch([
     env.DB.prepare(`SELECT path, body FROM docs WHERE path IN (${want.map(() => "?")})${mondays ? "" : " OR path LIKE 'suggested:%'"}`).bind(...want),
-    env.DB.prepare("SELECT date, sport, load, method, activity_id, note FROM loads ORDER BY date, id")]);
+    env.DB.prepare("SELECT date, sport, load, method, activity_id, note FROM loads ORDER BY date, id"), env.DB.prepare("SELECT v FROM kv WHERE k='tz'")]);
   const T = { ...structuredClone(EMPTY), baseline: {}, suggested: {}, daily: loads.results || [] };
   for (const { path, body } of docs.results || []) { const [a, b] = path.split(":"); if (b) T[a][b] = JSON.parse(body); else T[a] = JSON.parse(body); }
-  T.planned = planned(T.plan); return T;
+  T.planned = planned(T.plan); return addTeam(T, localNow(tz.results?.[0]?.v || env.TZ || "Europe/Brussels"));
 }
 /** the load that is still to come, straight from the plan */
 export const planned = plan => plan.days.flatMap(d => d.sessions.map(s => ({ date: d.date, sport: s.sport, load: s.load, method: "planned", activity_id: "", note: s.title })));

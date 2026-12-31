@@ -3,8 +3,8 @@ import { DatabaseSync } from 'node:sqlite'; import fs from 'fs'; import os from 
 const web = path.join(path.dirname(fileURLToPath(import.meta.url)), '../app/web');
 export function d1() {
   const db = new DatabaseSync(':memory:'); db.exec(fs.readFileSync(path.join(web, 'schema.sql'), 'utf8')); const stats = { queries: 0, batches: 0 };
-  // SQLite counts ?1 ?2 by number and ? in order, the same as D1
-  const plain = r => r && { ...r }, go = (s, how) => { stats.queries++; const st = db.prepare(s.sql), a = s.args.map(v => v === undefined ? (() => { throw new Error('D1_TYPE_ERROR: undefined'); })() : typeof v === 'boolean' ? Number(v) : v);
+  // ?1 ?2 count by number and ? in order, the same as D1. Node's SQLite does not take values for ?1 in order, so they are written out
+  const plain = r => r && { ...r }, go = (s, how) => { stats.queries++; const num = [...s.sql.matchAll(/\?(\d+)/g)].map(m => m[1] - 1), st = db.prepare(s.sql.replace(/\?\d+/g, '?')), a = (num.length ? num.map(i => s.args[i]) : s.args).map(v => v === undefined ? (() => { throw new Error('D1_TYPE_ERROR: undefined'); })() : typeof v === 'boolean' ? Number(v) : v);
     if (how === 'first') return plain(st.get(...a)) ?? null; if (/^\s*(SELECT|WITH)|RETURNING/i.test(s.sql)) return { results: st.all(...a).map(plain), meta: {} }; const r = st.run(...a); return { results: [], meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; };
   const make = (sql, args = []) => ({ sql, args, bind: (...a) => make(sql, a), first: async () => go({ sql, args }, 'first'), all: async () => go({ sql, args }), run: async () => go({ sql, args }) });
   return { raw: db, stats, prepare: sql => make(sql), batch: async l => { stats.batches++; db.exec('BEGIN'); try { const r = l.map(s => go(s)); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } } };
