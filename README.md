@@ -17,6 +17,9 @@ A personal coach for running, cycling, swimming and triathlon, built on [Claude 
 - **Careful by design.** Fixed limits on hours, load and pain guard every automatic change, and it leaves everything on Garmin alone that it didn't make itself.
 - **Looks after your food.** Calories, carbs and protein for each day, and what to eat during long sessions.
 
+## At home or in the cloud
+The [setup guide](SETUP.md) puts the coach on your computer. It can also run completely in the cloud, behind a login and without any computer that has to stay on: you then talk to it in the Claude app on any device. See [docs/cloud.md](docs/cloud.md).
+
 ## Chat with your coach
 Rain? Tired legs? Only 40 minutes? Ask. The coach suggests another workout, and your plan and your watch change only after you tap **Use this**.
 

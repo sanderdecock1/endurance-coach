@@ -1,0 +1,24 @@
+# The coach in the cloud (docs/cloud.md). tools/build_cloud.py fills in the database and writes the real file to app/web/dist. What belongs to one person
+# (ACCESS_TEAM, ACCESS_AUD, OWNER_EMAIL, TZ) is a secret of the Worker, never in this repo. The old local way uses wrangler.template.toml.
+name = "coach"
+main = "../src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false      # only the address behind the login
+keep_vars = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true   # so the login also covers the files
+
+[[d1_databases]]
+binding = "DB"
+database_name = "coach"
+database_id = "DATABASE_ID"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[observability]
+enabled = true

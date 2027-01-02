@@ -10,34 +10,31 @@
 // Secrets: OWNER_PIN, SESSION_SECRET, ADMIN_KEY, GARMIN_TOKENS_SEED (first-run seed only; rotated tokens live in D1).
 
 import { chat } from "./chat.js";
+import { kvGet, kvSet, nowIso } from "./docs.js";
+import { SPORT, client, displayName, garmin, loadTokens, moveTo } from "./garmin.js";
+import { syncDay } from "./insight.js";
+import { cloud, foreign, who } from "./access.js";
+import { mcp } from "./mcp.js";
+import { ready, tidy, whilePlanIsQuiet } from "./coach.js";
+import { loadState, localNow, readDoc } from "./docs.js";
+import { shareSettings, shared } from "./share.js";
+import { moves } from "./moves.js";
+import { SETUP_PAGE, dataJs, pmcJs, seasonJs } from "./page.js";
 
-const DI_TOKEN_URL = "https://diauth.garmin.com/di-oauth2-service/oauth/token";
-const API = "https://connectapi.garmin.com";
 // Both come from wrangler.toml [vars], which tools/deploy_web.sh fills in from config.json
 let TZ = "Europe/Brussels", BACKFILL_FROM = null;
-const settings = env => { if (env.TZ) TZ = env.TZ; BACKFILL_FROM = isDate(env.BACKFILL_FROM) ? env.BACKFILL_FROM : addDays(localDate(), -60); };
-const GARMIN_HEADERS = {
-  "User-Agent": "GCM-Android-5.23",
-  "X-Garmin-User-Agent": "com.garmin.android.apps.connectmobile/5.23; ; Google/sdk_gphone64_arm64/google; Android/33; Dalvik/2.1.0",
-  "X-Garmin-Paired-App-Version": "10861",
-  "X-Garmin-Client-Platform": "Android",
-  "X-App-Ver": "10861",
-  Accept: "application/json",
-};
+let zoneAt = 0;
+const settings = async env => { if (env.TZ && !zoneAt) TZ = env.TZ; if (cloud(env) && Date.now() - zoneAt > 3e5) { TZ = (await kvGet(env, "tz")) || env.TZ || TZ; zoneAt = Date.now(); } BACKFILL_FROM = isDate(env.BACKFILL_FROM) ? env.BACKFILL_FROM : addDays(localDate(), cloud(env) ? -120 : -60); };
 
 // ---------------------------------------------------------------- helpers
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
-const nowIso = () => new Date().toISOString();
-const localDate = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
-const localHour = (d = new Date()) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(d));
+const localDate = (d = new Date()) => localNow(TZ, d).slice(0, 10);
+const localHour = (d = new Date()) => Number(localNow(TZ, d).slice(11, 13));
 const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const isDate = s => /^\d{4}-\d\d-\d\d$/.test(s || "");
 const pick = (o, ...keys) => { for (const k of keys) if (o && o[k] !== undefined && o[k] !== null) return o[k]; return null; };
 const enc = new TextEncoder();
-
-async function kvGet(env, k) { const r = await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(k).first(); return r ? r.v : null; }
-async function kvSet(env, k, v) { await env.DB.prepare("INSERT INTO kv(k,v,updated_at) VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=excluded.updated_at").bind(k, v, nowIso()).run(); }
 
 async function hmac(secret, msg) {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -55,6 +52,7 @@ function cookie(req, name) {
   return m ? m[1] : null;
 }
 async function isOwner(req, env) {
+  if (cloud(env)) return (await who(req, env)) === 200;   // in the cloud the login is Cloudflare Access; the PIN does not exist there
   // local screenshots only: needs the dev flag AND a localhost request (never set in production)
   if (env.DEV_FORCE_OWNER === "1" && new URL(req.url).hostname === "localhost") return true;
   const c = cookie(req, "coach_s");
@@ -69,41 +67,7 @@ function isAdmin(req, env) {
 }
 async function body(req) { try { return await req.json(); } catch { return {}; } }
 
-// ---------------------------------------------------------------- Garmin client
-function jwtExp(token) {
-  try { const p = token.split(".")[1]; return JSON.parse(atob(p.replace(/-/g, "+").replace(/_/g, "/"))).exp || 0; } catch { return 0; }
-}
-async function loadTokens(env) {
-  const raw = (await kvGet(env, "garmin_tokens")) || env.GARMIN_TOKENS_SEED;
-  if (!raw) throw new Error("No Garmin tokens: run the server login (see web/README.md)");
-  return JSON.parse(raw);
-}
-async function refreshTokens(env, t) {
-  const r = await fetch(DI_TOKEN_URL, {
-    method: "POST",
-    headers: { ...GARMIN_HEADERS, Authorization: "Basic " + btoa(t.di_client_id + ":"), "Content-Type": "application/x-www-form-urlencoded", "Cache-Control": "no-cache" },
-    body: new URLSearchParams({ grant_type: "refresh_token", client_id: t.di_client_id, refresh_token: t.di_refresh_token }),
-  });
-  if (!r.ok) throw new Error(`Garmin token refresh failed: ${r.status}`);
-  const d = await r.json();
-  const next = { di_token: d.access_token, di_refresh_token: d.refresh_token || t.di_refresh_token, di_client_id: t.di_client_id };
-  await kvSet(env, "garmin_tokens", JSON.stringify(next));
-  return next;
-}
-async function garmin(env, ctx, path, params, { method = "GET", json: payload } = {}) {
-  if (jwtExp(ctx.t.di_token) - Date.now() / 1000 < 300) ctx.t = await refreshTokens(env, ctx.t);
-  const url = API + path + (params ? "?" + new URLSearchParams(params) : "");
-  const opts = () => ({ method, headers: { ...GARMIN_HEADERS, Authorization: "Bearer " + ctx.t.di_token, ...(payload !== undefined ? { "Content-Type": "application/json" } : {}) }, body: payload !== undefined ? JSON.stringify(payload) : undefined });
-  let r = await fetch(url, opts());
-  if (r.status === 401) { ctx.t = await refreshTokens(env, ctx.t); r = await fetch(url, opts()); }
-  ctx.calls++;
-  if (r.status === 429) { await kvSet(env, "backoff_until", String(Date.now() + 30 * 60e3)); throw new Error("Garmin rate limit (429): pausing sync 30 min"); }
-  if (r.status === 204) return null;
-  if (!r.ok) throw new Error(`Garmin ${path}: ${r.status}`);
-  const txt = await r.text();
-  return txt ? JSON.parse(txt) : null;
-}
-
+// ---------------------------------------------------------------- moving, sync
 // Move the coach's workout (name starts "AEC") for a planned session on the Garmin calendar, so the watch shows it
 // on the new day. Picks the n-th AEC workout of that sport on the old date (n = position in the plan key).
 const GARMIN_SPORT = { running: "run", cycling: "bike", swimming: "swim", strength_training: "strength", lap_swimming: "swim", road_biking: "bike", indoor_cycling: "bike" };
@@ -125,14 +89,6 @@ async function garminMove(env, fromDate, toDate, family, n) {
   return { ok: true, msg: `Moved "${hit.workoutName}" on Garmin too: sync your watch.` };
 }
 
-const SPORT = k => {
-  k = (k || "").toLowerCase();
-  if (k.includes("swim")) return "swim";
-  if (/cycl|bik|ride|spin/.test(k)) return "bike";
-  if (/run|treadmill/.test(k)) return "run";
-  if (k.includes("strength") || k.includes("fitness_equipment") || k.includes("hiit")) return "strength";
-  return "other";
-};
 function lapRow(l) {
   return {
     d: pick(l, "distance", "distance_meters"), t: pick(l, "duration", "duration_seconds"), mt: pick(l, "movingDuration", "moving_duration_seconds"),
@@ -197,30 +153,17 @@ async function syncGarmin(env, { force = false } = {}) {
 const HEALTH_FROM = "2026-09-01";
 async function syncHealth(env, ctx, { force = false } = {}) {
   const last = Number((await kvGet(env, "health_last")) || 0);
-  const oldest = (await kvGet(env, "health_oldest")) || null; // backfill walks backwards from today
+  const oldest = (await kvGet(env, "health_oldest_2")) || null; // backfill walks backwards from today. _2: once more over all days since health_more exists
   const backfillDone = oldest && oldest <= HEALTH_FROM;
   if (!force && backfillDone && Date.now() - last < 55 * 60e3) return { skipped: "fresh" };
-  let who = await kvGet(env, "display_name");
-  if (!who) { const p = await garmin(env, ctx, "/userprofile-service/socialProfile"); who = p?.displayName; if (!who) throw new Error("no Garmin display name"); await kvSet(env, "display_name", who); }
+  const who = await displayName(env, ctx);
   // one call at a time (token refresh must never race); a missing day is fine, a rate limit stops the run
   const g = (path, params) => garmin(env, ctx, path, params).catch(e => { if (/429|refresh/.test(e.message)) throw e; return null; });
   const today = localDate();
   const dates = [today, addDays(today, -1)];
   if (!backfillDone) { let d = oldest ? addDays(oldest, -1) : addDays(today, -2); for (let i = 0; i < 4 && d >= HEALTH_FROM; i++, d = addDays(d, -1)) dates.push(d); }
   for (const d of dates) {
-    const sum = await g(`/usersummary-service/usersummary/daily/${who}`, { calendarDate: d });
-    const hrv = await g(`/hrv-service/hrv/${d}`);
-    const sl = await g(`/wellness-service/wellness/dailySleepData/${who}`, { date: d, nonSleepBufferMinutes: "60" });
-    const rd = await g(`/metrics-service/metrics/trainingreadiness/${d}`);
-    const h = hrv?.hrvSummary || {}, dto = sl?.dailySleepDTO || {};
-    const rds = Array.isArray(rd) ? rd.filter(x => x && x.score != null) : [];
-    const morning = rds.length ? rds.reduce((a, b) => String(a.timestamp || a.timestampLocal || "") < String(b.timestamp || b.timestampLocal || "") ? a : b) : null;
-    await env.DB.prepare(`INSERT INTO health (date,rhr,stress,bb_hi,bb_lo,steps,sleep_s,sleep_deep,sleep_rem,sleep_score,hrv,hrv_weekly,hrv_lo,hrv_hi,hrv_status,readiness,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-      ON CONFLICT(date) DO UPDATE SET rhr=excluded.rhr,stress=excluded.stress,bb_hi=excluded.bb_hi,bb_lo=excluded.bb_lo,steps=excluded.steps,sleep_s=excluded.sleep_s,sleep_deep=excluded.sleep_deep,sleep_rem=excluded.sleep_rem,sleep_score=excluded.sleep_score,hrv=excluded.hrv,hrv_weekly=excluded.hrv_weekly,hrv_lo=excluded.hrv_lo,hrv_hi=excluded.hrv_hi,hrv_status=excluded.hrv_status,readiness=excluded.readiness,updated_at=excluded.updated_at`)
-      .bind(d, pick(sum, "restingHeartRate"), pick(sum, "averageStressLevel") > 0 ? sum.averageStressLevel : null, pick(sum, "bodyBatteryHighestValue"), pick(sum, "bodyBatteryLowestValue"), pick(sum, "totalSteps"),
-        pick(dto, "sleepTimeSeconds"), pick(dto, "deepSleepSeconds"), pick(dto, "remSleepSeconds"), dto.sleepScores?.overall?.value ?? null,
-        pick(h, "lastNightAvg"), pick(h, "weeklyAvg"), h.baseline?.balancedLow ?? null, h.baseline?.balancedUpper ?? null, pick(h, "status"), morning ? morning.score : null, nowIso()).run();
+    await syncDay(env, g, who, d);
   }
   // VO2max (run + bike) and weight come as ranges: one call each
   const from = addDays(today, -120);
@@ -236,7 +179,7 @@ async function syncHealth(env, ctx, { force = false } = {}) {
     await env.DB.prepare("INSERT INTO health (date,weight,updated_at) VALUES (?,?,?) ON CONFLICT(date) DO UPDATE SET weight=excluded.weight").bind(x.summaryDate, Math.round(kg / 10) / 100, nowIso()).run();
   }
   const newOldest = dates[dates.length - 1];
-  if (!oldest || newOldest < oldest) await kvSet(env, "health_oldest", newOldest);
+  if (!oldest || newOldest < oldest) await kvSet(env, "health_oldest_2", newOldest);
   await kvSet(env, "health_last", String(Date.now()));
   return { days: dates.length };
 }
@@ -281,6 +224,7 @@ async function api(req, env, url) {
     return json({ days: (r.results || []).map(({ updated_at, ...x }) => x) });
   }
   if (p === "/api/login" && m === "POST") {
+    if (cloud(env)) return json({ error: "Open the page again to sign in" }, 401);
     const ip = req.headers.get("cf-connecting-ip") || "?";
     const since = Date.now() - 15 * 60e3;
     const fails = await env.DB.prepare("SELECT COUNT(*) n FROM login_fail WHERE ip=? AND at>?").bind(ip, since).first();
@@ -343,7 +287,7 @@ async function api(req, env, url) {
     const from = prev?.to_date || orig;
     if (from === to_date) return json({ ok: true, garmin: null });
     let g;
-    try { g = await garminMove(env, from, to_date, k[2], Number(k[3])); } catch (e) { g = { ok: false, msg: "Couldn't reach Garmin (" + e.message + "): move it in the Garmin app." }; }
+    try { const w = cloud(env) && JSON.parse((await readDoc(env, "ids")) || "{}")[session_key]; g = w ? await moveTo(await client(env), w.id, [from], to_date) ? { ok: true, msg: `Moved "${w.name}" on Garmin too: sync your watch.` } : { ok: false, msg: "Not on the Garmin calendar for that day, so only the dashboard changed." } : cloud(env) ? { ok: false, msg: "This session is not on Garmin, so only the dashboard changed." } : await garminMove(env, from, to_date, k[2], Number(k[3])); } catch (e) { g = { ok: false, msg: "Couldn't reach Garmin (" + e.message + "): move it in the Garmin app." }; }
     if (to_date === orig) await env.DB.prepare("DELETE FROM moves WHERE session_key=?").bind(session_key).run();
     else await env.DB.prepare("INSERT INTO moves(session_key,to_date,garmin,updated_at) VALUES(?,?,?,?) ON CONFLICT(session_key) DO UPDATE SET to_date=excluded.to_date,garmin=excluded.garmin,updated_at=excluded.updated_at")
       .bind(session_key, to_date, g.msg, nowIso()).run();
@@ -417,10 +361,38 @@ const PIN_PAGE = `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta nam
 <form><h1>Your coach</h1><label for="p">PIN</label><input id="p" type="password" inputmode="numeric" autocomplete="current-password" required autofocus><button>Open</button><p role="alert"></p></form>
 <script>document.querySelector("form").onsubmit=async e=>{e.preventDefault();const r=await fetch("/api/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin:document.getElementById("p").value})});if(r.ok)location.reload();else document.querySelector("p").textContent=(await r.json().catch(()=>({}))).error||"That did not work"}</script></html>`;
 
+// The coach in the cloud: behind the login of Cloudflare, with the plan in the database and the connector for Claude.
+let drills = null;
+const swimDrills = async (env, url) => drills ??= await (await env.ASSETS.fetch(new Request(new URL("/coach/swim_drills.json", url)))).json(), value = t => JSON.parse(t.slice(t.indexOf("=") + 1, t.lastIndexOf(";")));
+/** what the shared homepage is made of (share.js leaves out what is private). The request has no login, so /api gives only what everybody may see */
+function forShare(env, url) {
+  let T; const load = () => T ??= loadState(env), ask = async p => (await api(new Request(new URL(p, url.origin)), env, new URL(p, url.origin))).json();
+  return { today: localDate, season: async () => value(seasonJs(await load())), pmc: async () => value(pmcJs(await load(), localDate())), data: async () => value(dataJs(await load(), await swimDrills(env, url), localNow(TZ))), state: () => ask("/api/state"), health: () => ask("/api/health?days=60") };
+}
+async function inCloud(req, env, url) {
+  if (url.pathname.startsWith("/s/")) { try { await settings(env); return await shared(req, env, url, forShare(env, url)); } catch (e) { console.error("share", e.stack); return new Response("Something went wrong. Try again in a minute.", { status: 500 }); } }
+  const code = await who(req, env), p = url.pathname; if (code !== 200) return p === "/mcp" || p.startsWith("/api/") ? json({ error: code === 403 ? "This coach belongs to somebody else" : "Sign in first" }, code) : new Response(code === 403 ? "This coach belongs to somebody else." : "Sign in first.", { status: code, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+  if (foreign(req, url)) return json({ error: "Not from here" }, 403);
+  const script = t => new Response(t, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" } });
+  try {
+    if (p === "/mcp") return await mcp(req, env);
+    await settings(env);
+    if (p === "/api/share") return await shareSettings(req, env, url);
+    if (p.startsWith("/api/")) return p === "/api/move" && req.method === "PUT" ? await whilePlanIsQuiet(env, () => api(req, env, url)) : await api(req, env, url);
+    if (p === "/" || p === "/index.html") { if (ready(await loadState(env, [])).length) return new Response(SETUP_PAGE, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }); return env.ASSETS.fetch(req); }
+    if (p === "/reports.js") return script(`window.REPORTS = ${((await kvGet(env, "reports")) || "[]").replace(/</g, "\\u003c")};\n`);
+    if (p === "/data.js") { const own = await kvGet(env, "view"); return script(dataJs(await loadState(env, []), await swimDrills(env, url), localNow(TZ), await moves(env)) + (own ? `window.COACH_DATA.view = ${JSON.stringify(JSON.parse(own)).replace(/</g, "\\u003c")};\n` : "")); }
+    if (p === "/pmc.js") return script(pmcJs(await loadState(env, []), localDate()));
+    if (p === "/season.js") return script(seasonJs(await loadState(env)));
+    return env.ASSETS.fetch(req);
+  } catch (e) { console.error(p, e.stack); return p === "/mcp" || p.startsWith("/api/") ? json({ error: e.message }, 500) : new Response("Something went wrong. Try again in a minute.", { status: 500 }); }
+}
+
 export default {
   async fetch(req, env) {
-    settings(env);
     const url = new URL(req.url);
+    if (cloud(env)) return inCloud(req, env, url);
+    await settings(env);
     // PRIVATE = "1" (the default): nothing at all is shown without the PIN. With "0" everybody who has the link can look, except at notes, reports, check-ins and the chat.
     if (env.PRIVATE !== "0" && url.pathname !== "/api/login" && !isAdmin(req, env) && !(await isOwner(req, env))) {
       return url.pathname.startsWith("/api/") ? json({ error: "sign in first" }, 401) : new Response(PIN_PAGE, { status: 401, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
@@ -435,9 +407,9 @@ export default {
     return env.ASSETS.fetch(req);
   },
   async scheduled(event, env, ctx) {
-    settings(env);
+    await settings(env);
     const h = localHour();
     if (h >= 0 && h < 5) return; // quiet hours: nobody trains at 3am
-    ctx.waitUntil(syncGarmin(env).catch(() => {}));
+    ctx.waitUntil(syncGarmin(env).catch(() => {}).then(() => cloud(env) && tidy(env)).catch(() => {}));
   },
 };

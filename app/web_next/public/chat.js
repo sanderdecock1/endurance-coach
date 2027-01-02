@@ -1,6 +1,7 @@
 // Talk to the coach: a round button with the coach on every page, a sheet on a phone, a window in the corner on a big screen.
 // The site only keeps the messages. The answers come from the coach program on the PC (tools/coachchat), so the coach sleeps when the PC is off.
 (function () {
+  if (window.App.D.cloud) return;   // in the cloud there is no chat on the dashboard: the coach is in the Claude app
   const A = window.App, NAME = A.D.coach_name || 'Coach Puckie', { S, esc } = A, body = document.body, phone = () => innerWidth < 960, $ = (s, r = W) => r.querySelector(s);
   // Coach Puckie: a Chartreux cat with copper eyes and a whistle (other faces: tools/avatars.js). Moods (data-mood): calm, think, happy, sleep.
   const FACE = `<svg class="cface" viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" fill="#f3c56b"/><path d="M-4 62 18 34l10 11 16-23 18 24 9-9 29 27v32H-4Z" fill="#a98a6a"/><path d="m44 22 9 12-6-1-4 4-5-4-3 2ZM18 34l6 7-5-1-4 3-4-1Z" fill="#fff6e0"/><path d="M-2 76q50-14 100 0v24H-2Z" fill="#6f7f5c"/><path d="M13 100c0-19 14-27 35-27s35 8 35 27Z" fill="#66707f"/><path d="M35 100c0-13 5-19 13-19s13 6 13 19Z" fill="#7f8a99"/>

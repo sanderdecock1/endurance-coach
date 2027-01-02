@@ -88,5 +88,5 @@ window.Moves = (function () {
   }
   V.moves = moves; V.move = move;
   const ahead = el => { if (el.querySelector('a[href^="#move-"]')) { need().catch(() => { }); code().catch(() => { }); } }; // a workout with exercises is open: have the player ready
-  return { need, show, ahead, get player() { return P; }, get state() { return T; }, get list() { return L; } };
+  return { need, show, ahead, thumb, get player() { return P; }, get state() { return T; }, get list() { return L; } };
 })();

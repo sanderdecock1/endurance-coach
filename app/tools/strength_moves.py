@@ -6,6 +6,7 @@ T = Path(os.environ.get("COACH_ROOT") or Path.home() / ".training"); CODE = Path
 LIST = {e["i"]: e["n"] for e in json.loads((CODE / "web_next" / "public" / "moves.json").read_text(encoding="utf-8"))["list"]}
 _f = json.loads((T / "library" / "strength_moves.json").read_text(encoding="utf-8")); RULES, NOTES = _f["rules"], _f["notes"]
 _unknown = [i for v in RULES.values() for i in v if i not in LIST]; assert not _unknown, f"strength_moves.json: not in the catalogue: {_unknown}"
+EXACTLY = {n.lower(): i for i, n in LIST.items()}
 # not an exercise of its own
 SKIP = re.compile(r"^(warm|cool)[- ]?(up|down)|^stretch|^mobility|^rest$", re.I)
 KIND = ["", "barbell", "dumbbell", "bodyweight", "machine", "cable", "kettlebell", "band", "banded"]  # which version when the name does not say; any other difference is not a match
@@ -28,6 +29,8 @@ def by_name(t):
 
 def find(name):
     """-> (ids, note) for the name of one step, for example 'Pull-ups + push-ups'"""
+    whole = name.strip().lower()
+    if whole in EXACTLY and whole not in RULES: return [EXACTLY[whole]], ""  # also names with "/" or brackets
     ids, note = [], ""
     for part in re.split(r"\+|/(?=\s)|\bsuperset\b", re.sub(r"^[^:+]+:\s*", "", name)):
         p = part.strip().lower()

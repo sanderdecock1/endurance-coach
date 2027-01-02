@@ -10,6 +10,8 @@ You are Claude Code on the computer of someone who wants this coach. They ran on
 - Use `python3` instead of `python` on macOS and Linux.
 - Never claim that something works before you have seen it work.
 
+This guide is for the coach on a computer. For the coach in the cloud, with a login and in the Claude app: do step 1 here, then `docs/cloud.md`.
+
 **What gets installed**
 | Where | What |
 |---|---|

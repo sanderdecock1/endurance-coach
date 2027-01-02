@@ -12,8 +12,9 @@ window.App = (function () {
   const km = m => m >= 1000 ? `${(m / 1000).toFixed(m >= 10000 ? 1 : 2)} km` : `${Math.round(m)} m`;
   const pace = (sp, s, d) => !d || !s ? null : sp === 'run' ? clock(s / (d / 1000)) + '/km' : sp === 'swim' ? clock(s / (d / 100)) + '/100m' : sp === 'bike' ? (d / 1000 / (s / 3600)).toFixed(1) + ' km/h' : null;
   const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 6e4); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
-  const SPORT = { swim: 'Swim', bike: 'Bike', run: 'Run', strength: 'Strength', brick: 'Brick', other: 'Other' }, ORDER = ['swim', 'bike', 'run', 'strength', 'other'];
+  const SPORT = { swim: 'Swim', bike: 'Bike', run: 'Run', strength: 'Strength', brick: 'Brick', other: 'Other' }, ORDER = ['swim', 'bike', 'run', 'strength', 'team', 'other'];
   const ZONES = { rec: 'Rest', z1: 'Very easy', z2: 'Easy', z3: 'Tempo', ss: 'Sweet spot', z4: 'Threshold', z5: 'Fast', test: 'Test', drill: 'Drill', strength: 'Strength', unk: 'Unknown' };
+  const TEAM = D.team || []; SPORT.team = TEAM[0]?.sport.replace(/^./, c => c.toUpperCase()) || 'Team'; // trainings and matches that are not on Garmin: the coach keeps them
   const fam = s => ORDER.includes(s) ? s : s === 'brick' ? 'bike' : 'other';
   const note = D.block?.note || '', num = r => +((note.match(r) || [])[1]) || null, er = (D.zones?.run || '').match(/HR (\d+)[–-](\d+)/);
   const Z = { ftp: D.thresholds?.ftp || num(/FTP\s*(\d+)/), lthr: D.thresholds?.lthr || num(/LTHR\s*(\d+)/), tp: (m => m ? +m[1] * 60 + +m[2] : null)(String(D.thresholds?.threshold_pace || '').match(/^(\d+):(\d\d)$/)) }; Z.easy = er ? [+er[1], +er[2]] : [Math.round((Z.lthr || 175) * .78), Math.round((Z.lthr || 175) * .85)];
@@ -24,6 +25,8 @@ window.App = (function () {
   const S = { owner: false, activities: [], matches: {}, moves: {}, comments: {}, last_sync: null, sync_error: null, live: false, laps: {}, health: null, checkins: {} };
   const RACE = SEASON.race.short || SEASON.race.name, HOME = D.place || { lat: 46.74, lon: 7.65, tz: 'Europe/Zurich' }; // the race in a few words; where the athlete lives (sun and weather)
   const A = { D, P, SEASON, RACE, HOME, S, Z, planDays: base, planBy: {}, MX: { byKey: {}, extra: {} } };
+  const teamBy = {}; for (const s of TEAM) (teamBy[s.date] ||= []).push({ o: { ...s, team: true }, sp: 'team', id: s.key, m: s.min, a: s.done ? { id: s.key, date: s.date, sport: 'team', team: true, duration_s: s.min * 60, distance_m: 0 } : null });
+  A.team = iso => teamBy[iso] || []; A.TEAM = TEAM;
   A.does = k => !!(SEASON.course || {})[{ swim: 'swim_m', bike: 'bike_km', run: 'run_km' }[k]] || S.activities.some(a => a.sport === k && a.date >= SEASON.start) || base.some(d => (d.sessions || []).some(s => fam(s.sport) === k)); // is this sport part of the season? The rest is left out
   function rematch() {
     const by = Object.fromEntries(base.map(d => [d.date, { ...d, sessions: [] }]));
@@ -32,7 +35,7 @@ window.App = (function () {
   }
   rematch();
   const sugg = mon => { const taken = new Set(Object.values(A.MX.byKey).map(a => a.id)); return B.suggested(SEASON, mon, S.activities, taken); };
-  const range = () => { const all = [A.planDays[0]?.date, A.planDays[A.planDays.length - 1]?.date, S.activities[0]?.date, todayISO(), ...Object.keys(SEASON.suggested || {}).map(m => addDays(m, 6))].filter(Boolean).sort(); return [all[0], all[all.length - 1]]; };
+  const range = () => { const all = [A.planDays[0]?.date, A.planDays[A.planDays.length - 1]?.date, S.activities[0]?.date, todayISO(), TEAM[0]?.date, TEAM[TEAM.length - 1]?.date, ...Object.keys(SEASON.suggested || {}).map(m => addDays(m, 6))].filter(Boolean).sort(); return [all[0], all[all.length - 1]]; };
   const weekNo = iso => { const f = base[0]?.date; return !f || iso < monday(f) || iso > addDays(base[base.length - 1].date, 6) ? null : Math.floor(B.diff(monday(f), monday(iso)) / 7) + 1; };
   const phase = iso => { const i = Math.floor(B.diff(SEASON.start, iso) / 7); return SEASON.phases.find(p => i >= p.from && i <= p.to) || null; };
 

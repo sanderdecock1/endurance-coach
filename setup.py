@@ -4,18 +4,21 @@
   python setup.py            install everything that needs no account: Garmin tool, coach skill, ~/.training with the dashboard and tools
   python setup.py --check    only look: what is there, what is still to do (changes nothing)
   python setup.py --window <step>   open a window of its own where you type something that must not go through a chat:
-                             login (Garmin, then the coach starts), pin, cloudflare, garmin-site, claude-token
+                             login (Garmin, then the coach starts), pin, cloudflare, garmin-site, claude-token,
+                             garmin-cloud (the coach in the cloud, docs/cloud.md)
   python setup.py --force    also take over a ~/.training that was not made by this script (its code is backed up first)
 
 It never changes your training data: files that exist in ~/.training/{config.json,plans,metrics,...} stay as they are.
 Things that need you (the Garmin login, a Cloudflare account) are in SETUP.md. Only the Python standard library is used."""
-import argparse, filecmp, getpass, json, os, secrets, shlex, shutil, subprocess, sys, urllib.request
+import argparse, filecmp, getpass, json, os, secrets, shlex, shutil, subprocess, sys, tempfile, urllib.request
 from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent; HOME = Path.home(); ROOT = HOME / ".training"; SKILL = HOME / ".claude/skills/adaptive-endurance-coach"; MARK = ROOT / ".endurance-coach.json"
 # A fixed version of the Garmin tool, so an update of somebody else's project never lands on your computer by itself.
 GARMIN = "git+https://github.com/Taxuspt/garmin_mcp@a2ca5fcac34524b83814fe2fcf3d479f8a75983f"
+CURL = "curl_cffi==0.15.0"   # its network part, which it takes at the newest version by itself: 0.18.0 often could not find Garmin
+WRANGLER = "wrangler@4.50.0"   # also runs on Node.js 20 to 23, where the newest one stops
 PROFILE = {"GARMIN_TOOL_PROFILE": "health,activities,workouts,training", "GARMIN_DISABLED_TOOLS": "delete_activity,delete_course,upload_course,delete_weigh_ins,create_manual_activity"}
 CODE = ("tools", "web", "web_next"); KEEP = {"wrangler.toml", "ntfy_topic.txt", "workers_subdomain.txt"}   # made on this computer, never replaced
 WIN = os.name == "nt"
@@ -61,7 +64,7 @@ def install(force):
     # 1 the Garmin tool
     if garmin_exe(): print("ok   Garmin tool is there")
     else:
-        print("...  installing the Garmin tool (a minute or so)"); r = run("uv", "tool", "install", "--python", "3.12", GARMIN)
+        print("...  installing the Garmin tool (a minute or so)"); r = run("uv", "tool", "install", "--python", "3.12", "--with", CURL, GARMIN)
         if r.returncode or not garmin_exe(): print(r.stderr[-1500:]); print("FAIL the Garmin tool did not install"); return 1
         print("ok   Garmin tool installed")
     # 2 tell Claude Code about it
@@ -108,7 +111,7 @@ def check():
     return 0
 
 # ---- things that only you type, in a window of their own: they never pass through Claude
-STEPS = ("login", "pin", "cloudflare", "garmin-site", "claude-token")
+STEPS = ("login", "pin", "cloudflare", "garmin-site", "claude-token", "garmin-cloud")
 def window(step):
     cmd = [sys.executable, str(Path(__file__).resolve()), "--step", step]; line = " ".join(shlex.quote(c) for c in cmd)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDECODE", "CLAUDE_CODE_"))}   # so Claude Code can start there as a normal new session
@@ -127,6 +130,7 @@ def save(name, text):
     if not WIN: f.chmod(0o600)
     print("Saved. Go back to Claude Code and say: done"); return 0
 def garmin_login(*a):
+    if not garmin_exe() and shutil.which("uv"): return subprocess.run([shutil.which("uv"), "tool", "run", "--python", "3.12", "--from", GARMIN, "--with", CURL, "garmin-mcp-auth", *a]).returncode   # the coach in the cloud: used once, nothing is installed
     exe = Path(garmin_exe() or "garmin-mcp"); return subprocess.run([str(exe.with_name("garmin-mcp-auth" + exe.suffix)), *a]).returncode
 def step(name):
     if name == "login":
@@ -136,6 +140,19 @@ def step(name):
     if name == "garmin-site":
         print("One more Garmin sign-in, only for your online dashboard. It needs its own, or the two would push each other out.\n"); (ROOT / "secrets/garmin_server").mkdir(parents=True, exist_ok=True)
         rc = garmin_login("--token-path", str(ROOT / "secrets/garmin_server"), "--force-reauth"); print("Go back to Claude Code and say: done" if not rc else "That did not work, try again."); return rc
+    if name == "garmin-cloud":   # the coach in the cloud: the sign-in goes straight from this computer into the vault of your own Cloudflare
+        npx = shutil.which("npx")
+        if not npx or not (garmin_exe() or shutil.which("uv")): print(("Node.js (https://nodejs.org/)" if not npx else "uv (https://docs.astral.sh/uv/)") + " is missing. Install it and try again."); return 1
+        with tempfile.TemporaryDirectory() as d:   # Cloudflare first: a Garmin sign-in is scarce, so it only starts when the rest works
+            wr = lambda *a, **k: subprocess.run([npx, "--yes", WRANGLER, *a], cwd=d, text=True, **k).returncode
+            print("1 of 2. A browser opens for Cloudflare. Sign in and allow it.\n")
+            if wr("login") or wr("secret", "list", "--name", "coach", stdout=subprocess.DEVNULL): print("Cloudflare did not let you in, or it has no Worker called coach. Garmin was not asked for anything. Try again."); return 1
+            print("\n2 of 2. Sign in to Garmin Connect. Your password goes to Garmin only.\n")
+            if garmin_login("--token-path", d, "--force-reauth"): print("That did not work. Wait a while before you try again."); return 1
+            t = json.loads((Path(d) / "garmin_tokens.json").read_text(encoding="utf-8")); seed = json.dumps({k: t[k] for k in ("di_token", "di_refresh_token", "di_client_id")})
+            while wr("secret", "put", "GARMIN_TOKENS_SEED", "--name", "coach", input=seed):
+                if input("\nCloudflare did not take it. The Garmin sign-in is still here as long as this window is open. Press Enter to try again, or type stop: ").strip().lower() == "stop": return 1
+        print("\nDone. Your coach in the cloud reads Garmin within five minutes."); return 0
     if name == "pin":
         while True:
             a = getpass.getpass("Choose a PIN for your dashboard, 6 to 12 digits (you will not see it while typing): ").strip()
