@@ -5,7 +5,7 @@
   "goblet squat": ["dumbbell-goblet-squat"],
   "romanian deadlift": ["barbell-romanian-deadlift"],
   "bulgarian split squat": ["dumbbell-bulgarian-split-squat"],
-  "standing calf raise": ["standing-calf-raise-machine", "dumbbell-single-leg-calf-raise"],
+  "standing calf raise": ["single-leg-standing-calf-raise", "standing-calf-raise-machine"],
   "seated (bent-knee) calf raise": ["machine-seated-calf-raise"],
   "seated calf raise": ["machine-seated-calf-raise"],
   "pallof press": ["cable-pallof-press"],
@@ -35,6 +35,7 @@
   "lateral raise": ["dumbbell-lateral-raise"]
  },
  "notes": {
+  "standing calf raise": "The first figure stands on one leg on a step. On two legs, on the floor, the movement is the same: heels up, then slowly down.",
   "y-t-w": "The 3D shows the Y and the T. For the W: bend your elbows beside your body and pull your shoulder blades back and down."
  }
 }
