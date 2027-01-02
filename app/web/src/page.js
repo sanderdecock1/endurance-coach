@@ -11,21 +11,21 @@ function drillTags(steps, LIB, used) {
     if (ids.length) { st.drills = ids; for (const [k, v] of LIB) if (ids.includes(k)) used[k] = v; }
   }
 }
-/** drills: library/swim_drills.json. now: local time "YYYY-MM-DDTHH:MM:SS". Changes T.plan (adds food and drills) */
-export function dataJs(T, drills, now) {
+/** drills: library/swim_drills.json. now: local time "YYYY-MM-DDTHH:MM:SS". moves: the 3D exercises (moves.js), null = none. Changes T.plan (adds food, drills and exercises) */
+export function dataJs(T, drills, now, moves = null) {
   const CF = T.config, plan = T.plan, { ftp: FTP, lthr: LT, easy_hr: [E0, E1], threshold_pace: TP, css: CSS } = plan.thresholds, KG = CF.weight_kg, AGE = Number(now.slice(0, 4)) - CF.birth_year;
   const PRO = CF.protein_g || round(1.8 * KG), FAT = CF.fat_g || round(KG), BASE = round((10 * KG + 6.25 * CF.height_cm - 5 * AGE + (CF.sex === "male" ? 5 : -161)) * 1.2);   // Mifflin-St Jeor, a day without training
   const kcalOf = s => s.sport === "bike" ? (FTP ? 0.036 * FTP * s.load : 9 * s.duration_min) : s.sport === "run" ? KG * (s.duration_min / 6) : s.sport === "swim" ? 150 * (Number(String(s.distance ?? "2000").replace(/\D/g, "")) || 2000) / 1000 : s.sport === "strength" ? 4.5 * s.duration_min * .9 : 5 * s.duration_min;
   const LIB = Object.entries(drills || {}).filter(([k]) => k !== "_about").map(([k, v]) => [k, v, new RegExp(`(?<![a-z])(${v.aliases.map(a => a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![a-z])`)]), used = {};
   for (const day of plan.days) {
-    const ss = day.sessions; for (const s of ss) if (s.sport === "swim") drillTags(s.steps || [], LIB, used);
+    const ss = day.sessions; for (const s of ss) { if (s.sport === "swim") drillTags(s.steps || [], LIB, used); if (s.sport === "strength") moves?.tag(s.steps); }
     const team = (T.teamDays || []).filter(x => x.date === day.date && !x.skipped);
     let kcal = BASE + sum(ss.map(kcalOf)) + sum(team.map(x => 5 * x.min)); const carbs = Math.max((kcal - PRO * 4 - FAT * 9) / 4, 3.5 * KG), g = carbs / KG; kcal = PRO * 4 + FAT * 9 + carbs * 4;
     day.nutrition = { kcal: round(kcal / 10) * 10, carbs_g: round(carbs / 10) * 10, carb_g_per_kg: round(g, 1), protein_g: PRO, fat_g: FAT, day_type: !ss.length && !team.length ? "Rest" : g >= 7 ? "Heavy" : g >= 4.5 ? "Moderate" : "Easy" };
     const f = ss.filter(s => s.fueling).map(s => `${s.title.split(" — ")[0]}: ${s.fueling}`); if (f.length) day.nutrition.in_session = f.join("; ");
   }
   return js("COACH_DATA", {
-    updated: now.slice(0, 16).replace("T", " "), cloud: true, athlete: { name: CF.name }, coach_name: CF.coach_name ?? null, place: CF.place ?? null, moves_host: null, routes: false,
+    updated: now.slice(0, 16).replace("T", " "), cloud: true, athlete: { name: CF.name }, coach_name: CF.coach_name ?? null, place: CF.place ?? null, moves_host: moves ? "/" : null, routes: false,
     goal: CF.goal, races: CF.races?.length ? CF.races : [{ priority: "A", ...CF.goal }], block: { name: plan.block, note: (FTP ? `Targets use FTP ${FTP} W, ` : "Targets use ") + `LTHR ${LT}, easy-run HR ≤${E1}.` }, thresholds: { ftp: FTP, lthr: LT, threshold_pace: TP },
     zones: { bike: FTP ? `Z1 <${round(FTP * .55)} W · Z2 ${round(FTP * .65)}–${round(FTP * .72)} W · SS ${round(FTP * .88)}–${round(FTP * .92)} W · FTP ${FTP} W` : "FTP: set after the bike test", run: `Easy HR ${E0}–${E1} · Threshold HR ${LT} (~${TP}/km)`, swim: CSS ? `CSS ${CSS} per 100 m` : "CSS: set after the swim test" },
     nutrition_plan: { goal: CF.nutrition_goal || "Maintain / performance", bodyweight_kg: KG }, links: [{ label: "PB leaderboard", href: "leaderboard.html", icon: "🏆" }, { label: "Weekly reports", href: "reports.html", icon: "📋" }],

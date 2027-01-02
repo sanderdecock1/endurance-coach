@@ -18,6 +18,7 @@ import { mcp } from "./mcp.js";
 import { ready, tidy, whilePlanIsQuiet } from "./coach.js";
 import { loadState, localNow, readDoc } from "./docs.js";
 import { shareSettings, shared } from "./share.js";
+import { moves } from "./moves.js";
 import { SETUP_PAGE, dataJs, pmcJs, seasonJs } from "./page.js";
 
 // Both come from wrangler.toml [vars], which tools/deploy_web.sh fills in from config.json
@@ -380,7 +381,7 @@ async function inCloud(req, env, url) {
     if (p.startsWith("/api/")) return p === "/api/move" && req.method === "PUT" ? await whilePlanIsQuiet(env, () => api(req, env, url)) : await api(req, env, url);
     if (p === "/" || p === "/index.html") { if (ready(await loadState(env, [])).length) return new Response(SETUP_PAGE, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }); return env.ASSETS.fetch(req); }
     if (p === "/reports.js") return script(`window.REPORTS = ${((await kvGet(env, "reports")) || "[]").replace(/</g, "\\u003c")};\n`);
-    if (p === "/data.js") { const own = await kvGet(env, "view"); return script(dataJs(await loadState(env, []), await swimDrills(env, url), localNow(TZ)) + (own ? `window.COACH_DATA.view = ${JSON.stringify(JSON.parse(own)).replace(/</g, "\\u003c")};\n` : "")); }
+    if (p === "/data.js") { const own = await kvGet(env, "view"); return script(dataJs(await loadState(env, []), await swimDrills(env, url), localNow(TZ), await moves(env)) + (own ? `window.COACH_DATA.view = ${JSON.stringify(JSON.parse(own)).replace(/</g, "\\u003c")};\n` : "")); }
     if (p === "/pmc.js") return script(pmcJs(await loadState(env, []), localDate()));
     if (p === "/season.js") return script(seasonJs(await loadState(env)));
     return env.ASSETS.fetch(req);

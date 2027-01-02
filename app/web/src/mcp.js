@@ -3,6 +3,7 @@
 import * as C from "./coach.js";
 import { Refused, kvGet, kvSet } from "./docs.js";
 import { isDate } from "./pmc.js";
+import { moves } from "./moves.js";
 const NEW = "2026-07-28", OLD = ["2025-11-25", "2025-06-18", "2025-03-26"], V = "io.modelcontextprotocol/protocolVersion", ME = { name: "endurance-coach", title: "Endurance Coach", version: "1.0.0" };
 const INSTRUCTIONS = "The athlete's own endurance coach: training plan, activities and health data from Garmin, and changes to the plan. At the start of a conversation about training, read coaching_guide (topic start) and call status. Change the plan only with propose_change or propose_week, show the proposal, and call apply_change after the athlete says yes.";
 const TOPICS = ["start", "setup", "checkin", "training-methods", "load-and-recovery", "nutrition", "race-execution"];
@@ -25,6 +26,8 @@ const TOOLS = [
   { name: "activity", title: "One activity", description: "One activity with all laps, time in heart rate and power zones, running form, training effect, stamina, how it felt, the weather, the sets of a strength session, and the athlete's own note. course = true adds heart rate, pace, power and height along the way (at most 120 points), to see drift or how the end went. Judge runs on hill-adjusted pace and heart rate, not on raw pace.", inputSchema: o({ id: int("The id of the activity, from status, week or activities"), course: { type: "boolean", description: "true to see how it went from start to end" } }, ["id"]), annotations: READ, run: (env, a) => C.activity(env, a.id, a.course === true) },
   { name: "garmin_fitness", title: "What Garmin says about fitness", description: "Garmin's own view of the athlete now and over 12 weeks: predicted times for 5 km to marathon, VO2max, training status, load focus (easy, hard, anaerobic), readiness with its reasons and the recovery hours left, lactate threshold, bike FTP, heart rate zones on the watch, running tolerance, endurance and hill score, heat adaptation and personal records. Use it for planning a week, checking progress towards the goal and judging thresholds. Estimates: a second opinion beside status.", inputSchema: o({}), annotations: READ, run: env => C.fitness(env) },
   { name: "health", title: "Health day by day", description: "Every day between two dates (at most 120 days): resting heart rate, HRV with the normal range, sleep with stages, times and need, stress, Body Battery, breathing, oxygen, readiness, recovery hours, VO2max, weight and active minutes. For trends; status has the last week in short.", inputSchema: o({ from: DAY, to: DAY }, ["from", "to"]), annotations: READ, run: (env, a) => C.health(env, a.from, a.to) },
+  { name: "exercises", title: "Find strength exercises", description: "The strength exercises that the dashboard can show as a moving 3D figure (680). Search by exercise, muscle or equipment before you write a strength session, and use the exact name as the name of the step: then the athlete sees how to do it.", inputSchema: o({ search: s("One or more words that must all fit, such as: split squat, band hip, calves") }, ["search"]), annotations: READ,
+    run: async (env, a) => { const M = await moves(env); if (!M) throw new Refused("This site has no 3D exercises. Use the usual names."); return M.search(a.search); } },
   { name: "propose_change", title: "Prepare a change of a week", description: "Prepare a change of one or a few sessions. It is checked against the limits and kept as a proposal with a number; nothing changes yet. When a limit is broken you get the list: fix it and call again. Then tell the athlete what would change and ask for a yes.", annotations: ADD,
     inputSchema: o({ week: WEEK.week, summary: s("One line of 10 to 140 characters: what changes. No health data"), reason: s("Why. Private, for the log"), asked: s("What the athlete asked, in their own words"),
       changes: list('1 to 6 of these: {"op": "replace", "key": "2027-01-06:run:0", "session": {...}}, {"op": "remove", "key": "..."}, {"op": "add", "date": "YYYY-MM-DD", "session": {...}}, {"op": "move", "key": "...", "to": "YYYY-MM-DD"}. The format of a session is in coaching_guide, topic start') }, ["week", "summary", "reason", "changes"]), run: (env, a) => C.propose(env, a) },
@@ -46,12 +49,18 @@ const TOOLS = [
 ];
 const PUBLIC = TOOLS.map(({ run, ...t }) => t);
 
+/** the exercises in a proposal that the dashboard can't show: the coach may pick another name */
+async function unseen(env, a) {
+  const S = [...(Array.isArray(a.changes) ? a.changes.map(x => x?.session) : []), ...(Array.isArray(a.days) ? a.days.flatMap(d => d?.sessions || []) : [])].filter(x => x?.sport === "strength" && Array.isArray(x.steps)); if (!S.length) return [];
+  const M = await moves(env).catch(() => null); return M ? [...new Set(S.flatMap(x => M.tag(structuredClone(x.steps))))] : [];
+}
 async function call(env, { name, arguments: a } = {}) {
   const t = TOOLS.find(t => t.name === name); if (!t) return null;
   const say = (x, isError = false) => ({ content: [{ type: "text", text: typeof x === "string" ? x : JSON.stringify(x) }], ...(isError ? { isError } : {}) });
   try {
     a = a && typeof a === "object" && !Array.isArray(a) ? a : {}; const lack = (t.inputSchema.required || []).filter(k => a[k] === undefined || a[k] === null); if (lack.length) return say(`Missing: ${lack.join(", ")}`, true);
     const r = await t.run(env, a); if (r?.errors) return say("Not possible like this. Fix it and call again:\n- " + r.errors.join("\n- "), true);
+    const no3d = /^(propose_|plan_week)/.test(name) && r && typeof r === "object" ? await unseen(env, a) : []; if (no3d.length) r.without_animation = { steps: no3d, tip: "Is one of these an exercise? Look for its name with the tool exercises." };
     return say(r?.card ? { ...r, note: `Nothing has changed yet. Tell the athlete what proposal ${r.id} does and ask for a yes. After the yes: apply_change with id ${r.id}.` } : r);
   } catch (e) { if (!(e instanceof Refused)) console.error(name, e.stack); return say(e instanceof Refused ? e.message : `That went wrong: ${e.message}`, true); }
 }

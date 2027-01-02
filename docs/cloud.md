@@ -40,7 +40,12 @@ The share button (next to the clock, on a phone at the top, and under More) make
 - To let it work, add a second self-hosted application in Zero Trust for `coach.<name>.workers.dev` with path `s/*` and one policy, *Bypass* for everyone. Only that path: the rest keeps the login, and the Worker checks that again.
 
 ## Not in the cloud version
-Zwift files, route loops, the 3D exercises and the chat on the dashboard itself. They stay in the local setup.
+Zwift files, route loops and the chat on the dashboard itself. They stay in the local setup.
+
+## The 3D exercises
+Every exercise in a strength session has a picture; a tap shows it as a moving 3D figure. The files (680 exercises, 170 MB) are on the branch `moves-data`, made with `app/web_next/moves/pack.mjs` and `thumbs.cjs`. The deploy script takes them from there and puts them behind the same login; only new files are uploaded. A fork without that branch works too, without the figures.
+- Claude finds names with the tool `exercises`. `moves.js` links a step to an exercise by its name, with the rules in `app/library/strength_moves.json`. No figure is better than a wrong one.
+- If a file ever changes, use a new folder instead of `v1`: browsers keep `v1` for a year.
 
 ## Your own view behind the page
 Instead of the mountains the dashboard can show photos of a riverside of your own, side by side, with the real sun, sky and weather of the moment. Put the recipe in the database as `kv` key `view` (the format is at the top of `sky-view.js`), never in this repo: it tells where you live. The browser gets the photos straight from their site, which must allow that (Wikimedia Commons does), and name the maker in `credit`. No recipe, or no photo: the mountains.
